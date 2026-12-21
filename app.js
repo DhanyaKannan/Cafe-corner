@@ -10,6 +10,9 @@ class SoundFX {
     if (!this.ctx) {
       this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
   }
 
   playClick() {
@@ -84,9 +87,7 @@ function restoreCart() {
   }
 }
 
-// ==========================================================================
-// 3. STATE MANAGEMENT
-// ==========================================================================
+let refreshBrewPairing = null;
 let appState = {
   currentCategory: 'all',
   currentFilter: 'all',
@@ -99,11 +100,16 @@ let appState = {
     size: 'Regular',
     sweetness: '100% Regular',
     milk: 'Standard Dairy',
-    temp: 'Piping Hot',
     addons: []
   },
   couponCode: '',
-  activeOrder: JSON.parse(localStorage.getItem('cup_of_joy_active_order')) || null
+  activeOrder: (() => {
+    try {
+      return JSON.parse(localStorage.getItem('cup_of_joy_active_order')) || null;
+    } catch {
+      return null;
+    }
+  })()
 };
 
 // Save state to LocalStorage
@@ -117,13 +123,130 @@ function saveState() {
 // 4. UI RENDER ENGINE
 // ==========================================================================
 document.addEventListener('DOMContentLoaded', () => {
+  CafeI18n.applyStaticDOM();
   initUI();
+  setupLanguageSwitcher();
+  syncToggleLabels();
   renderMenu();
   updateCartUI();
   updatePointsUI();
   setupBrewFinder();
   initializePayments();
 });
+
+function syncToggleLabels() {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const themeIcon = document.getElementById('themeIcon');
+  const themeLabel = document.getElementById('themeLabel');
+  if (themeIcon) themeIcon.innerText = isDark ? '☀️' : '🌙';
+  if (themeLabel) themeLabel.innerText = isDark ? CafeI18n.t('navWarmMode') : CafeI18n.t('navDarkMode');
+
+  const soundIcon = document.getElementById('soundIcon');
+  const soundLabel = document.getElementById('soundLabel');
+  if (soundIcon) soundIcon.innerText = sfx.enabled ? '🔊' : '🔇';
+  if (soundLabel) soundLabel.innerText = sfx.enabled ? CafeI18n.t('navSoundOn') : CafeI18n.t('navSoundOff');
+}
+
+function setupLanguageSwitcher() {
+  const toggleBtn = document.getElementById('langToggleBtn');
+  const menu = document.getElementById('langMenu');
+  const list = document.getElementById('langMenuList');
+  const backdrop = document.getElementById('langBackdrop');
+  if (!toggleBtn || !menu || !list || !backdrop) return;
+
+  list.innerHTML = CafeI18n.LANGUAGES.map(lang => `
+    <button type="button" class="lang-option" role="menuitemradio" data-lang="${lang.code}" aria-checked="${lang.code === CafeI18n.getLang()}">
+      <span class="lang-seal" aria-hidden="true">${lang.seal}</span>
+      <span class="lang-meta">
+        <div class="lang-name">${lang.name}</div>
+        <div class="lang-tagline">${lang.tagline}</div>
+      </span>
+      <span class="lang-check" aria-hidden="true">✓</span>
+    </button>
+  `).join('');
+
+  const positionMenu = () => {
+    if (window.innerWidth <= 480) {
+      menu.style.top = '';
+      menu.style.right = '';
+      return;
+    }
+    const rect = toggleBtn.getBoundingClientRect();
+    menu.style.top = `${Math.round(rect.bottom + 10)}px`;
+    const menuWidth = Math.min(268, window.innerWidth - 24);
+    const preferredRight = Math.round(window.innerWidth - rect.right);
+    menu.style.right = `${Math.max(12, Math.min(preferredRight, window.innerWidth - menuWidth - 12))}px`;
+  };
+
+  const closeMenu = () => {
+    menu.hidden = true;
+    backdrop.hidden = true;
+    toggleBtn.setAttribute('aria-expanded', 'false');
+  };
+
+  const openMenu = () => {
+    positionMenu();
+    menu.hidden = false;
+    backdrop.hidden = false;
+    toggleBtn.setAttribute('aria-expanded', 'true');
+  };
+
+  window.addEventListener('resize', () => {
+    if (!menu.hidden) positionMenu();
+  });
+
+  toggleBtn.addEventListener('click', event => {
+    event.stopPropagation();
+    sfx.playClick();
+    if (menu.hidden) openMenu();
+    else closeMenu();
+  });
+
+  backdrop.addEventListener('click', closeMenu);
+
+  document.addEventListener('click', event => {
+    if (!menu.hidden && !event.target.closest('#langSwitcher') && !event.target.closest('#langMenu')) {
+      closeMenu();
+    }
+  });
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !menu.hidden) {
+      closeMenu();
+      toggleBtn.focus();
+    }
+  });
+
+  list.addEventListener('click', event => {
+    const option = event.target.closest('.lang-option');
+    if (!option) return;
+    const code = option.dataset.lang;
+    closeMenu();
+    if (code === CafeI18n.getLang()) return;
+    sfx.playClick();
+    CafeI18n.setLang(code);
+    document.body.classList.remove('lang-fading');
+    void document.body.offsetWidth;
+    document.body.classList.add('lang-fading');
+    syncToggleLabels();
+    renderMenu();
+    if (refreshBrewPairing) refreshBrewPairing();
+    updateCartUI();
+    updatePointsUI();
+    refreshPaymentMessage();
+    if (document.getElementById('customizerModal').classList.contains('active') && appState.activeCustomizingItem) {
+      document.getElementById('customizerTitle').innerText = CafeI18n.t('customizerTitle', { name: CafeI18n.itemName(appState.activeCustomizingItem) });
+      renderCustomizerOptions();
+    }
+    if (document.getElementById('vouchersModal').classList.contains('active')) {
+      renderVouchersModal();
+    }
+    if (document.getElementById('trackerModal').classList.contains('active') && appState.activeOrder) {
+      openTrackerModal();
+    }
+    showToast(CafeI18n.t('langToast'));
+  });
+}
 
 function initUI() {
   // Theme Toggle
@@ -134,10 +257,7 @@ function initUI() {
       const currentTheme = document.documentElement.getAttribute('data-theme');
       const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', newTheme);
-      const icon = document.getElementById('themeIcon');
-      const textSpan = themeBtn.querySelector('.btn-text-hide-mobile');
-      if (icon) icon.innerText = newTheme === 'dark' ? '☀️' : '🌙';
-      if (textSpan) textSpan.innerText = newTheme === 'dark' ? 'Warm Mode' : 'Dark Mode';
+      syncToggleLabels();
     });
   }
 
@@ -146,20 +266,8 @@ function initUI() {
   if (soundBtn) {
     soundBtn.addEventListener('click', () => {
       sfx.enabled = !sfx.enabled;
-      const icon = document.getElementById('soundIcon');
-      const textSpan = soundBtn.querySelector('.btn-text-hide-mobile');
-      if (icon) icon.innerText = sfx.enabled ? '🔊' : '🔇';
-      if (textSpan) textSpan.innerText = sfx.enabled ? 'Sound On' : 'Mute';
+      syncToggleLabels();
       if (sfx.enabled) sfx.playClick();
-    });
-  }
-
-  // Mobile Floating Cart Drawer trigger
-  const mobileFloatingCart = document.getElementById('mobileFloatingCart');
-  if (mobileFloatingCart) {
-    mobileFloatingCart.addEventListener('click', () => {
-      sfx.playClick();
-      openCartDrawer();
     });
   }
 
@@ -258,7 +366,7 @@ function initUI() {
       openTrackerModal();
     } else {
       openCartDrawer();
-      setPaymentMessage('Your payment receipt will appear here after checkout.');
+      setPaymentMessage('Your payment receipt will appear here after checkout.', 'payReceiptHint');
     }
   });
 
@@ -270,6 +378,9 @@ function initUI() {
       openVouchersModal();
     });
   }
+
+  // Smooth scrolling for in-page navigation links & buttons
+  setupSmoothScroll();
 
   // View My Vouchers in Loyalty Banner
   const viewVouchersBtn = document.getElementById('viewVouchersBtn');
@@ -298,9 +409,83 @@ function initUI() {
       }
     });
   }
+
+  // Backdrop click & Escape key close for Customizer, Tracker, and Vouchers modals
+  ['customizerModal', 'trackerModal'].forEach(id => {
+    const modal = document.getElementById(id);
+    if (modal) {
+      modal.addEventListener('click', e => {
+        if (e.target === modal) modal.classList.remove('active');
+      });
+    }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (document.getElementById('vouchersModal')?.classList.contains('active')) closeVouchersModal();
+    else if (document.getElementById('customizerModal')?.classList.contains('active')) closeCustomizerModal();
+    else if (document.getElementById('trackerModal')?.classList.contains('active')) closeTrackerModal();
+  });
 }
 
 // Render Menu Items according to Category, Search, & Filters
+function setupSmoothScroll() {
+  let activeScrollFrame = null;
+
+  const cancelScroll = () => {
+    if (activeScrollFrame !== null) {
+      cancelAnimationFrame(activeScrollFrame);
+      activeScrollFrame = null;
+    }
+  };
+
+  window.addEventListener('wheel', cancelScroll, { passive: true });
+  window.addEventListener('touchstart', cancelScroll, { passive: true });
+
+  const smoothScrollTo = (targetY, duration = 600) => {
+    cancelScroll();
+    const startY = window.scrollY;
+    const distance = Math.max(0, targetY) - startY;
+    if (Math.abs(distance) < 2) return;
+    const startTime = performance.now();
+    const easeInOutCubic = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+    const step = now => {
+      const elapsed = now - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      window.scrollTo({ top: startY + distance * easeInOutCubic(progress), behavior: 'instant' });
+      if (progress < 1) {
+        activeScrollFrame = requestAnimationFrame(step);
+      } else {
+        activeScrollFrame = null;
+      }
+    };
+
+    activeScrollFrame = requestAnimationFrame(step);
+  };
+
+  document.querySelectorAll('a[href^="#"]').forEach(link => {
+    link.addEventListener('click', event => {
+      const hash = link.getAttribute('href');
+      if (!hash) return;
+      if (hash === '#') {
+        event.preventDefault();
+        sfx.playClick();
+        smoothScrollTo(0, 550);
+        if (history.replaceState) history.replaceState(null, '', location.pathname + location.search);
+        return;
+      }
+      const target = document.querySelector(hash);
+      if (!target) return;
+      event.preventDefault();
+      sfx.playClick();
+      const navHeight = document.querySelector('.navbar')?.offsetHeight || 0;
+      const targetY = target.getBoundingClientRect().top + window.scrollY - navHeight - 16;
+      smoothScrollTo(targetY, 620);
+      if (history.replaceState) history.replaceState(null, '', hash);
+    });
+  });
+}
+
 function renderMenu() {
   const menuContainer = document.getElementById('menuGridContainer');
   if (!menuContainer) return;
@@ -317,9 +502,11 @@ function renderMenu() {
     // Search query check
     if (appState.searchQuery) {
       const matchName = item.name.toLowerCase().includes(appState.searchQuery);
+      const matchLocalName = CafeI18n.itemName(item).toLowerCase().includes(appState.searchQuery);
       const matchSubtitle = item.subtitle.toLowerCase().includes(appState.searchQuery);
       const matchDesc = item.desc.toLowerCase().includes(appState.searchQuery);
-      if (!matchName && !matchSubtitle && !matchDesc) return false;
+      const matchLocalDesc = CafeI18n.itemDesc(item).toLowerCase().includes(appState.searchQuery);
+      if (!matchName && !matchLocalName && !matchSubtitle && !matchDesc && !matchLocalDesc) return false;
     }
     return true;
   });
@@ -328,8 +515,8 @@ function renderMenu() {
     menuContainer.innerHTML = `
       <div style="grid-column: 1 / -1; text-align: center; padding: 60px 20px;">
         <div style="font-size: 48px; margin-bottom: 12px;">🔍</div>
-        <h3>No matching items found</h3>
-        <p style="color: var(--text-secondary); margin-top: 6px;">Try adjusting your search or category filters.</p>
+        <h3>${CafeI18n.t('noItemsTitle')}</h3>
+        <p style="color: var(--text-secondary); margin-top: 6px;">${CafeI18n.t('noItemsDesc')}</p>
       </div>
     `;
     return;
@@ -337,34 +524,37 @@ function renderMenu() {
 
   menuContainer.innerHTML = filteredItems.map(item => {
     const badgesHtml = item.tags.map(tag => {
-      if (tag === 'new') return `<span class="item-badge badge-special">New</span>`;
-      if (tag === 'vegan') return `<span class="item-badge badge-vegan">🌱 Vegan</span>`;
-      if (tag === 'spicy') return `<span class="item-badge badge-spicy">🌶️ Spicy</span>`;
-      if (tag === 'special') return `<span class="item-badge badge-special">✨ Chef Special</span>`;
+      if (tag === 'new') return `<span class="item-badge badge-special">${CafeI18n.badgeLabel(tag)}</span>`;
+      if (tag === 'vegan') return `<span class="item-badge badge-vegan">${CafeI18n.badgeLabel(tag)}</span>`;
+      if (tag === 'spicy') return `<span class="item-badge badge-spicy">${CafeI18n.badgeLabel(tag)}</span>`;
+      if (tag === 'special') return `<span class="item-badge badge-special">${CafeI18n.badgeLabel(tag)}</span>`;
       return '';
     }).join('');
+    const displayName = CafeI18n.itemName(item);
+    const displaySubtitle = CafeI18n.itemSubtitle(item);
+    const displayDesc = CafeI18n.itemDesc(item);
 
     return `
       <div class="menu-card">
         <div class="card-image-wrap">
-          <img src="${item.image}" alt="${item.name}" loading="lazy">
+          <img src="${item.image}" alt="${displayName}" loading="lazy">
           <div class="card-badges">${badgesHtml}</div>
         </div>
         <div class="card-content">
           <div class="card-header-row">
-            <h3 class="item-name">${item.name}</h3>
+            <h3 class="item-name">${displayName}</h3>
             <span class="item-price">₹${item.price}</span>
           </div>
-          <div class="item-subtitle">${item.subtitle}</div>
-          <p class="item-desc">${item.desc}</p>
+          <div class="item-subtitle">${displaySubtitle}</div>
+          <p class="item-desc">${displayDesc}</p>
           <div class="card-actions">
             ${item.customizable ? `
               <button class="btn-customize" onclick="openCustomizerModal('${item.id}')">
-                ⚙️ Customize
+                ${CafeI18n.t('btnCustomize')}
               </button>
             ` : ''}
             <button class="btn-add" onclick="quickAddToCart('${item.id}')">
-              <span>+ Add</span>
+              <span>${CafeI18n.t('btnAdd')}</span>
             </button>
           </div>
         </div>
@@ -385,11 +575,10 @@ function quickAddToCart(itemId, announce = true) {
     appState.cart[existingIndex].qty = Math.min(99, appState.cart[existingIndex].qty + 1);
   } else {
     appState.cart.push({
-      cartId: 'c_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+      cartId: 'c_' + crypto.randomUUID(),
       id: item.id,
       name: item.name,
       price: item.price,
-      basePrice: item.price,
       image: item.image,
       qty: 1,
       customized: false,
@@ -399,7 +588,7 @@ function quickAddToCart(itemId, announce = true) {
 
   saveState();
   updateCartUI();
-  if (announce) showToast(`Added <strong>${item.name}</strong> to your basket.`);
+  if (announce) showToast(CafeI18n.t('toastAdded', { name: CafeI18n.itemName(item) }));
 }
 
 function setupBrewFinder() {
@@ -410,17 +599,22 @@ function setupBrewFinder() {
 
   function showPairing() {
     const [drink, snack] = current.map(id => MENU_ITEMS.find(item => item.id === id));
+    pairing.classList.remove('is-switching');
+    void pairing.offsetWidth;
     pairing.innerHTML = `
       <div class="brew-photos" aria-hidden="true">
         <img src="${drink.image}" alt="" loading="lazy">
         <img src="${snack.image}" alt="" loading="lazy">
       </div>
       <div>
-        <h3>${drink.name} + ${snack.name}</h3>
-        <button class="brew-add" type="button">Add both · ₹${drink.price + snack.price}</button>
+        <h3>${CafeI18n.itemName(drink)} + ${CafeI18n.itemName(snack)}</h3>
+        <button class="brew-add" type="button">${CafeI18n.t('brewAddBoth', { price: drink.price + snack.price })}</button>
       </div>
     `;
+    pairing.classList.add('is-switching');
   }
+
+  refreshBrewPairing = showPairing;
 
   choices.forEach(button => button.addEventListener('click', () => {
     current = pairings[button.dataset.brew];
@@ -432,7 +626,7 @@ function setupBrewFinder() {
     sfx.playAddCart();
     current.forEach(id => quickAddToCart(id, false));
     openCartDrawer();
-    showToast('Pairing added to your basket.');
+    showToast(CafeI18n.t('brewAddedToast'));
   });
   showPairing();
 }
@@ -458,13 +652,12 @@ function openCustomizerModal(itemId) {
       size: 'Regular',
       sweetness: '100% Regular',
       milk: 'Standard Dairy',
-      temp: item.tags.includes('cold') ? 'Iced' : 'Piping Hot',
       addons: []
     };
   }
 
-  document.getElementById('customizerTitle').innerText = `Customize ${item.name}`;
-  document.getElementById('customizerSubtitle').innerText = item.subtitle;
+  document.getElementById('customizerTitle').innerText = CafeI18n.t('customizerTitle', { name: CafeI18n.itemName(item) });
+  document.getElementById('customizerSubtitle').innerText = CafeI18n.itemSubtitle(item);
 
   renderCustomizerOptions();
   updateCustomizerTotal();
@@ -482,36 +675,36 @@ function renderCustomizerOptions() {
     container.innerHTML = `
       <!-- Portion Option -->
       <div class="option-group">
-        <div class="option-title">Select Serving Style</div>
+        <div class="option-title">${CafeI18n.t('optServingStyle')}</div>
         <div class="options-flex">
-          <div class="option-pill ${appState.activeCustomization.portion === 'Standard Single' ? 'active' : ''}" onclick="selectCustomOption('portion', 'Standard Single', 0)">Standard</div>
-          <div class="option-pill ${appState.activeCustomization.portion === 'Loaded Double (+₹35)' ? 'active' : ''}" onclick="selectCustomOption('portion', 'Loaded Double (+₹35)', 35)">Loaded Double (+₹35)</div>
+          <div class="option-pill ${appState.activeCustomization.portion === 'Standard Single' ? 'active' : ''}" onclick="selectCustomOption('portion', 'Standard Single')">${CafeI18n.optionLabel('Standard')}</div>
+          <div class="option-pill ${appState.activeCustomization.portion === 'Loaded Double (+₹35)' ? 'active' : ''}" onclick="selectCustomOption('portion', 'Loaded Double (+₹35)')">${CafeI18n.optionLabel('Loaded Double (+₹35)')}</div>
         </div>
       </div>
 
       <!-- Spice Level -->
       <div class="option-group">
-        <div class="option-title">Spice & Sauce Level</div>
+        <div class="option-title">${CafeI18n.t('optSpiceLevel')}</div>
         <div class="options-flex">
-          <div class="option-pill ${appState.activeCustomization.spice === 'Mild Classic' ? 'active' : ''}" onclick="selectCustomOption('spice', 'Mild Classic', 0)">Mild</div>
-          <div class="option-pill ${appState.activeCustomization.spice === 'Medium Tangy' ? 'active' : ''}" onclick="selectCustomOption('spice', 'Medium Tangy', 0)">Medium</div>
-          <div class="option-pill ${appState.activeCustomization.spice === 'Fire Schezwan (+₹10)' ? 'active' : ''}" onclick="selectCustomOption('spice', 'Fire Schezwan (+₹10)', 10)">🔥 Schezwan (+₹10)</div>
+          <div class="option-pill ${appState.activeCustomization.spice === 'Mild Classic' ? 'active' : ''}" onclick="selectCustomOption('spice', 'Mild Classic')">${CafeI18n.optionLabel('Mild')}</div>
+          <div class="option-pill ${appState.activeCustomization.spice === 'Medium Tangy' ? 'active' : ''}" onclick="selectCustomOption('spice', 'Medium Tangy')">${CafeI18n.optionLabel('Medium')}</div>
+          <div class="option-pill ${appState.activeCustomization.spice === 'Fire Schezwan (+₹10)' ? 'active' : ''}" onclick="selectCustomOption('spice', 'Fire Schezwan (+₹10)')">${CafeI18n.optionLabel('🔥 Schezwan (+₹10)')}</div>
         </div>
       </div>
 
       <!-- Addons -->
       <div class="option-group">
-        <div class="option-title">Fast Food Upgrades & Add-ons</div>
+        <div class="option-title">${CafeI18n.t('optFoodAddons')}</div>
         <label class="addon-checkbox-label">
-          <span>🧀 Extra Melted Cheese Slice (+₹20)</span>
+          <span>${CafeI18n.optionLabel('🧀 Extra Melted Cheese Slice (+₹20)')}</span>
           <input type="checkbox" onchange="toggleAddon('Extra Melted Cheese Slice', 20, this.checked)" ${appState.activeCustomization.addons.some(a => a.name === 'Extra Melted Cheese Slice') ? 'checked' : ''}>
         </label>
         <label class="addon-checkbox-label">
-          <span>🍟 Small Peri Peri Fries Side (+₹49)</span>
+          <span>${CafeI18n.optionLabel('🍟 Small Peri Peri Fries Side (+₹49)')}</span>
           <input type="checkbox" onchange="toggleAddon('Small Peri Peri Fries Side', 49, this.checked)" ${appState.activeCustomization.addons.some(a => a.name === 'Small Peri Peri Fries Side') ? 'checked' : ''}>
         </label>
         <label class="addon-checkbox-label">
-          <span>🥫 Extra Garlic Mayo & Chutney Dip (+₹15)</span>
+          <span>${CafeI18n.optionLabel('🥫 Extra Garlic Mayo & Chutney Dip (+₹15)')}</span>
           <input type="checkbox" onchange="toggleAddon('Extra Garlic Mayo & Chutney Dip', 15, this.checked)" ${appState.activeCustomization.addons.some(a => a.name === 'Extra Garlic Mayo & Chutney Dip') ? 'checked' : ''}>
         </label>
       </div>
@@ -520,48 +713,48 @@ function renderCustomizerOptions() {
     container.innerHTML = `
       <!-- Size Option -->
       <div class="option-group">
-        <div class="option-title">Select Serving Size</div>
+        <div class="option-title">${CafeI18n.t('optServingSize')}</div>
         <div class="options-flex">
-          <div class="option-pill ${appState.activeCustomization.size === 'Regular' ? 'active' : ''}" onclick="selectCustomOption('size', 'Regular', 0)">Regular</div>
-          <div class="option-pill ${appState.activeCustomization.size === 'Medium (+₹20)' ? 'active' : ''}" onclick="selectCustomOption('size', 'Medium (+₹20)', 20)">Medium (+₹20)</div>
-          <div class="option-pill ${appState.activeCustomization.size === 'Large (+₹40)' ? 'active' : ''}" onclick="selectCustomOption('size', 'Large (+₹40)', 40)">Large (+₹40)</div>
+          <div class="option-pill ${appState.activeCustomization.size === 'Regular' ? 'active' : ''}" onclick="selectCustomOption('size', 'Regular')">${CafeI18n.optionLabel('Regular')}</div>
+          <div class="option-pill ${appState.activeCustomization.size === 'Medium (+₹20)' ? 'active' : ''}" onclick="selectCustomOption('size', 'Medium (+₹20)')">${CafeI18n.optionLabel('Medium (+₹20)')}</div>
+          <div class="option-pill ${appState.activeCustomization.size === 'Large (+₹40)' ? 'active' : ''}" onclick="selectCustomOption('size', 'Large (+₹40)')">${CafeI18n.optionLabel('Large (+₹40)')}</div>
         </div>
       </div>
 
       <!-- Sweetness Option -->
       <div class="option-group">
-        <div class="option-title">Sweetness & Sugar Level</div>
+        <div class="option-title">${CafeI18n.t('optSweetness')}</div>
         <div class="options-flex">
-          <div class="option-pill ${appState.activeCustomization.sweetness === '0% No Sugar' ? 'active' : ''}" onclick="selectCustomOption('sweetness', '0% No Sugar', 0)">0% Sugar</div>
-          <div class="option-pill ${appState.activeCustomization.sweetness === '50% Less Sweet' ? 'active' : ''}" onclick="selectCustomOption('sweetness', '50% Less Sweet', 0)">50% Less</div>
-          <div class="option-pill ${appState.activeCustomization.sweetness === '100% Regular' ? 'active' : ''}" onclick="selectCustomOption('sweetness', '100% Regular', 0)">100% Std</div>
-          <div class="option-pill ${appState.activeCustomization.sweetness === 'Organic Jaggery (+₹10)' ? 'active' : ''}" onclick="selectCustomOption('sweetness', 'Organic Jaggery (+₹10)', 10)">Jaggery (+₹10)</div>
+          <div class="option-pill ${appState.activeCustomization.sweetness === '0% No Sugar' ? 'active' : ''}" onclick="selectCustomOption('sweetness', '0% No Sugar')">${CafeI18n.optionLabel('0% Sugar')}</div>
+          <div class="option-pill ${appState.activeCustomization.sweetness === '50% Less Sweet' ? 'active' : ''}" onclick="selectCustomOption('sweetness', '50% Less Sweet')">${CafeI18n.optionLabel('50% Less')}</div>
+          <div class="option-pill ${appState.activeCustomization.sweetness === '100% Regular' ? 'active' : ''}" onclick="selectCustomOption('sweetness', '100% Regular')">${CafeI18n.optionLabel('100% Std')}</div>
+          <div class="option-pill ${appState.activeCustomization.sweetness === 'Organic Jaggery (+₹10)' ? 'active' : ''}" onclick="selectCustomOption('sweetness', 'Organic Jaggery (+₹10)')">${CafeI18n.optionLabel('Jaggery (+₹10)')}</div>
         </div>
       </div>
 
       <!-- Milk Options -->
       <div class="option-group">
-        <div class="option-title">Milk Choice</div>
+        <div class="option-title">${CafeI18n.t('optMilk')}</div>
         <div class="options-flex">
-          <div class="option-pill ${appState.activeCustomization.milk === 'Standard Dairy' ? 'active' : ''}" onclick="selectCustomOption('milk', 'Standard Dairy', 0)">Dairy</div>
-          <div class="option-pill ${appState.activeCustomization.milk === 'Oat Milk (+₹30)' ? 'active' : ''}" onclick="selectCustomOption('milk', 'Oat Milk (+₹30)', 30)">Oat (+₹30)</div>
-          <div class="option-pill ${appState.activeCustomization.milk === 'Almond Milk (+₹30)' ? 'active' : ''}" onclick="selectCustomOption('milk', 'Almond Milk (+₹30)', 30)">Almond (+₹30)</div>
+          <div class="option-pill ${appState.activeCustomization.milk === 'Standard Dairy' ? 'active' : ''}" onclick="selectCustomOption('milk', 'Standard Dairy')">${CafeI18n.optionLabel('Dairy')}</div>
+          <div class="option-pill ${appState.activeCustomization.milk === 'Oat Milk (+₹30)' ? 'active' : ''}" onclick="selectCustomOption('milk', 'Oat Milk (+₹30)')">${CafeI18n.optionLabel('Oat (+₹30)')}</div>
+          <div class="option-pill ${appState.activeCustomization.milk === 'Almond Milk (+₹30)' ? 'active' : ''}" onclick="selectCustomOption('milk', 'Almond Milk (+₹30)')">${CafeI18n.optionLabel('Almond (+₹30)')}</div>
         </div>
       </div>
 
       <!-- Addons -->
       <div class="option-group">
-        <div class="option-title">Delicious Add-ons</div>
+        <div class="option-title">${CafeI18n.t('optDrinkAddons')}</div>
         <label class="addon-checkbox-label">
-          <span>🧋 Chewy Boba Pearls (+₹40)</span>
+          <span>${CafeI18n.optionLabel('🧋 Chewy Boba Pearls (+₹40)')}</span>
           <input type="checkbox" onchange="toggleAddon('Chewy Boba Pearls', 40, this.checked)" ${appState.activeCustomization.addons.some(a => a.name === 'Chewy Boba Pearls') ? 'checked' : ''}>
         </label>
         <label class="addon-checkbox-label">
-          <span>☕ Extra Espresso Shot (+₹35)</span>
+          <span>${CafeI18n.optionLabel('☕ Extra Espresso Shot (+₹35)')}</span>
           <input type="checkbox" onchange="toggleAddon('Extra Espresso Shot', 35, this.checked)" ${appState.activeCustomization.addons.some(a => a.name === 'Extra Espresso Shot') ? 'checked' : ''}>
         </label>
         <label class="addon-checkbox-label">
-          <span>🍨 Whipped Cream Topping (+₹25)</span>
+          <span>${CafeI18n.optionLabel('🍨 Whipped Cream Topping (+₹25)')}</span>
           <input type="checkbox" onchange="toggleAddon('Whipped Cream Topping', 25, this.checked)" ${appState.activeCustomization.addons.some(a => a.name === 'Whipped Cream Topping') ? 'checked' : ''}>
         </label>
       </div>
@@ -569,7 +762,7 @@ function renderCustomizerOptions() {
   }
 }
 
-function selectCustomOption(key, val, extraPrice) {
+function selectCustomOption(key, val) {
   sfx.playClick();
   appState.activeCustomization[key] = val;
   renderCustomizerOptions();
@@ -579,7 +772,9 @@ function selectCustomOption(key, val, extraPrice) {
 function toggleAddon(addonName, price, isChecked) {
   sfx.playClick();
   if (isChecked) {
-    appState.activeCustomization.addons.push({ name: addonName, price });
+    if (!appState.activeCustomization.addons.some(a => a.name === addonName)) {
+      appState.activeCustomization.addons.push({ name: addonName, price });
+    }
   } else {
     appState.activeCustomization.addons = appState.activeCustomization.addons.filter(a => a.name !== addonName);
   }
@@ -607,7 +802,7 @@ function addCustomizedItemToCart() {
   saveState();
   updateCartUI();
   closeCustomizerModal();
-  showToast(`Added custom <strong>${item.name}</strong> to your basket.`);
+  showToast(CafeI18n.t('toastAddedCustom', { name: CafeI18n.itemName(item) }));
 }
 
 function closeCustomizerModal() {
@@ -639,14 +834,15 @@ function updateCartUI() {
     cartList.innerHTML = `
       <div style="text-align: center; padding: 60px 20px; color: var(--text-secondary);">
         <div style="font-size: 48px; margin-bottom: 12px;">☕</div>
-        <p style="font-weight: 700;">Your order basket is empty</p>
-        <p style="font-size: 13px; margin-top: 4px;">Explore our menu & add your favorite chai, coffee or snacks!</p>
+        <p style="font-weight: 700;">${CafeI18n.t('cartEmptyTitle')}</p>
+        <p style="font-size: 13px; margin-top: 4px;">${CafeI18n.t('cartEmptyDesc')}</p>
       </div>
     `;
     document.getElementById('cartSubtotal').innerText = '₹0';
     document.getElementById('cartTaxes').innerText = '₹0';
     document.getElementById('cartDiscount').innerText = '-₹0';
     document.getElementById('cartGrandTotal').innerText = '₹0';
+    document.getElementById('pointsGainPreview').innerText = CafeI18n.t('pointsPreview', { pts: 0 });
     document.getElementById('checkoutBtn').disabled = true;
     return;
   }
@@ -654,21 +850,31 @@ function updateCartUI() {
   document.getElementById('checkoutBtn').disabled = paymentBusy || !checkoutReady;
   document.getElementById('orderMode').disabled = paymentBusy;
 
-  cartList.innerHTML = appState.cart.map(item => `
+  cartList.innerHTML = appState.cart.map(item => {
+    const catalogItem = MENU_ITEMS.find(entry => entry.id === item.id);
+    const catalogCombo = BAKERY_COMBOS.find(entry => entry.id === item.id);
+    const displayTitle = catalogItem
+      ? CafeI18n.itemName(catalogItem)
+      : (catalogCombo ? CafeI18n.comboText(catalogCombo).name : item.name);
+    const displayDetails = !item.customized && !catalogCombo
+      ? CafeI18n.t('standardPrep')
+      : (catalogCombo ? `${CafeI18n.t('bakerySpecial')} • ${CafeI18n.comboText(catalogCombo).items}` : item.details);
+    return `
     <div class="cart-item">
-      <img src="${item.image}" alt="${item.name}" class="cart-item-img">
+      <img src="${item.image}" alt="${displayTitle}" class="cart-item-img">
       <div class="cart-item-info">
-        <div class="cart-item-title">${item.name}</div>
-        <div class="cart-item-options">${item.details}</div>
+        <div class="cart-item-title">${displayTitle}</div>
+        <div class="cart-item-options">${displayDetails}</div>
         <div style="font-weight: 800; color: var(--color-brand-primary); margin-top: 4px;">₹${item.price * item.qty}</div>
       </div>
       <div class="cart-qty-ctrl">
-        <button class="qty-btn" onclick="updateCartQty('${item.cartId}', -1)" title="Decrease quantity" aria-label="Decrease quantity">−</button>
+        <button class="qty-btn" onclick="updateCartQty('${item.cartId}', -1)" title="${CafeI18n.t('decreaseQty')}" aria-label="${CafeI18n.t('decreaseQty')}">−</button>
         <span class="qty-val">${item.qty}</span>
-        <button class="qty-btn" onclick="updateCartQty('${item.cartId}', 1)" title="Increase quantity" aria-label="Increase quantity">+</button>
+        <button class="qty-btn" onclick="updateCartQty('${item.cartId}', 1)" title="${CafeI18n.t('increaseQty')}" aria-label="${CafeI18n.t('increaseQty')}">+</button>
       </div>
     </div>
-  `).join('');
+  `;
+  }).join('');
 
   const { subtotal, taxes, discount, total: grandTotal } = summarize(appState.cart, appState.couponCode);
   document.getElementById('cartSubtotal').innerText = `₹${subtotal}`;
@@ -678,7 +884,7 @@ function updateCartUI() {
 
   // Points gain estimate
   const pointsEarned = Math.floor(grandTotal / 10);
-  document.getElementById('pointsGainPreview').innerText = `🎁 Earn +${pointsEarned} Joy Points on this order`;
+  document.getElementById('pointsGainPreview').innerText = CafeI18n.t('pointsPreview', { pts: pointsEarned });
 }
 
 function updateCartQty(cartId, change) {
@@ -700,18 +906,18 @@ function applyCoupon() {
   const code = document.getElementById('couponInput').value.trim().toUpperCase();
   const subtotal = appState.cart.reduce((sum, item) => sum + item.price * item.qty, 0);
   if (!discountFor(code, subtotal)) {
-    showToast('This code is invalid or your basket total is below its minimum.');
+    showToast(CafeI18n.t('toastCouponInvalid'));
     return;
   }
   appState.couponCode = code;
-  showToast(`Voucher <strong>${code}</strong> applied.`);
+  showToast(CafeI18n.t('toastCouponApplied', { code }));
   updateCartUI();
 }
 
 // Points UI
 function updatePointsUI() {
   const pointsEl = document.getElementById('navJoyPoints');
-  if (pointsEl) pointsEl.innerText = `Vouchers (${appState.joyPoints} pts)`;
+  if (pointsEl) pointsEl.innerText = CafeI18n.t('navVouchersPts', { pts: appState.joyPoints });
   const heroPointsEl = document.getElementById('heroJoyPoints');
   if (heroPointsEl) heroPointsEl.innerText = appState.joyPoints;
   const voucherModalPoints = document.getElementById('voucherModalPoints');
@@ -720,11 +926,11 @@ function updatePointsUI() {
 
 function openTrackerModal() {
   const order = appState.activeOrder;
-  document.getElementById('trackerOrderId').textContent = order.paymentId ? 'Payment receipt' : 'Previous demo order';
-  document.getElementById('trackerOrderMode').textContent = order.mode === 'dine-in' ? 'Dine in' : 'Takeaway';
+  document.getElementById('trackerOrderId').textContent = order.paymentId ? CafeI18n.t('receiptTitle') : CafeI18n.t('receiptDemoTitle');
+  document.getElementById('trackerOrderMode').textContent = order.mode === 'dine-in' ? CafeI18n.t('modeDineIn') : CafeI18n.t('modeTakeaway');
   document.getElementById('trackerStatusDesc').textContent = order.paymentId
-    ? `${order.paymentMode === 'live' ? 'Payment confirmed' : 'Test payment confirmed'} · ₹${order.total}`
-    : 'This order was created in the original checkout demo.';
+    ? CafeI18n.t('receiptConfirmed', { total: order.total })
+    : CafeI18n.t('receiptDemoDesc');
   document.getElementById('receiptPaymentId').textContent = order.paymentId || order.id;
   document.getElementById('trackerModal').classList.add('active');
 }
@@ -759,28 +965,24 @@ const DISCOUNT_COUPONS = [
     code: 'BAKERY50',
     title: 'Bakery Voucher',
     desc: 'Save ₹45 on a basket subtotal of ₹99 or more.',
-    discount: '₹45 OFF',
     minOrder: 'Min. Order ₹99'
   },
   {
     code: 'JOY40',
     title: 'Flat ₹40 OFF Combo Card',
     desc: 'Save ₹40 on a basket subtotal of ₹120 or more.',
-    discount: 'FLAT ₹40 OFF',
     minOrder: 'Min. Order ₹120'
   },
   {
     code: 'FREECOOKIE',
     title: 'Cookie Treat Voucher',
     desc: 'Save ₹35 on a basket subtotal of ₹59 or more.',
-    discount: '₹35 OFF',
     minOrder: 'Min. Order ₹59'
   },
   {
     code: 'CHAI10',
     title: '10% Welcome Discount',
     desc: 'Enjoy 10% instant discount on your entire order basket with no minimum order value.',
-    discount: '10% OFF',
     minOrder: 'No Minimum'
   }
 ];
@@ -831,13 +1033,15 @@ function renderVouchersModal() {
   if (!combosPane || !couponsPane) return;
 
   // Render Combos
-  combosPane.innerHTML = BAKERY_COMBOS.map(combo => `
+  combosPane.innerHTML = BAKERY_COMBOS.map(combo => {
+    const tr = CafeI18n.comboText(combo);
+    return `
     <div class="combo-card">
-      <img src="${combo.image}" alt="${combo.name}" class="combo-img" loading="lazy">
+      <img src="${combo.image}" alt="${tr.name}" class="combo-img" loading="lazy">
       <div class="combo-details">
-        <span class="combo-badge">${combo.badge}</span>
-        <div class="combo-title">${combo.name}</div>
-        <div class="combo-desc">${combo.items}</div>
+        <span class="combo-badge">${tr.badge}</span>
+        <div class="combo-title">${tr.name}</div>
+        <div class="combo-desc">${tr.items}</div>
         <div class="combo-price-row">
           <span class="combo-deal-price">₹${combo.dealPrice}</span>
           <span class="combo-original-price">₹${combo.originalPrice}</span>
@@ -845,25 +1049,29 @@ function renderVouchersModal() {
         </div>
       </div>
       <button class="btn-add-combo" onclick="addComboToCart('${combo.id}')">
-        + Add Combo
+        ${CafeI18n.t('btnAddCombo')}
       </button>
     </div>
-  `).join('');
+  `;
+  }).join('');
 
   // Render Coupons
-  couponsPane.innerHTML = DISCOUNT_COUPONS.map(coupon => `
+  couponsPane.innerHTML = DISCOUNT_COUPONS.map(coupon => {
+    const tr = CafeI18n.couponText(coupon);
+    return `
     <div class="coupon-ticket">
       <div>
-        <div style="font-weight: 800; font-size: 15px; color: var(--text-main);">${coupon.title}</div>
-        <div style="font-size: 12px; color: var(--text-secondary); margin: 3px 0 6px;">${coupon.desc}</div>
+        <div style="font-weight: 800; font-size: 15px; color: var(--text-main);">${tr.title}</div>
+        <div style="font-size: 12px; color: var(--text-secondary); margin: 3px 0 6px;">${tr.desc}</div>
         <span class="coupon-code-badge">${coupon.code}</span>
-        <span style="font-size: 11px; color: var(--text-muted); margin-left: 8px;">${coupon.minOrder}</span>
+        <span style="font-size: 11px; color: var(--text-muted); margin-left: 8px;">${tr.minOrder}</span>
       </div>
       <button class="btn-apply-ticket" onclick="claimVoucher('${coupon.code}')">
-        Apply Card
+        ${CafeI18n.t('btnApplyCard')}
       </button>
     </div>
-  `).join('');
+  `;
+  }).join('');
 }
 
 function addComboToCart(comboId) {
@@ -873,11 +1081,10 @@ function addComboToCart(comboId) {
   if (!combo) return;
 
   appState.cart.push({
-    cartId: 'combo_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+    cartId: 'combo_' + crypto.randomUUID(),
     id: combo.id,
     name: combo.name,
     price: combo.dealPrice,
-    basePrice: combo.dealPrice,
     image: combo.image,
     qty: 1,
     customized: true,
@@ -888,7 +1095,7 @@ function addComboToCart(comboId) {
   updateCartUI();
   closeVouchersModal();
   openCartDrawer();
-  showToast(`🎉 Added <strong>${combo.name}</strong> to your basket at ₹${combo.dealPrice}!`);
+  showToast(CafeI18n.t('toastAddedCombo', { name: CafeI18n.comboText(combo).name, price: combo.dealPrice }));
 }
 
 function claimVoucher(code) {

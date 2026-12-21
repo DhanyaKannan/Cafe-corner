@@ -1,10 +1,20 @@
 const pendingCheckoutKey = 'cup_of_joy_pending_checkout';
 let paymentBusy = false;
 let checkoutReady = false;
-let paymentMode = null;
 
-function setPaymentMessage(message) {
-  document.getElementById('paymentMessage').textContent = message;
+let paymentMessageKey = 'payDefault';
+
+function setPaymentMessage(message, key = '') {
+  paymentMessageKey = key;
+  const el = document.getElementById('paymentMessage');
+  if (!el) return;
+  el.textContent = key && typeof CafeI18n !== 'undefined' ? CafeI18n.t(key) : message;
+}
+
+function refreshPaymentMessage() {
+  if (paymentMessageKey && typeof CafeI18n !== 'undefined') {
+    setPaymentMessage(CafeI18n.t(paymentMessageKey), paymentMessageKey);
+  }
 }
 
 function rememberCheckout(pending) {
@@ -12,7 +22,12 @@ function rememberCheckout(pending) {
 }
 
 function pendingCheckout() {
-  return JSON.parse(localStorage.getItem(pendingCheckoutKey) || 'null');
+  try {
+    return JSON.parse(localStorage.getItem(pendingCheckoutKey) || 'null');
+  } catch {
+    localStorage.removeItem(pendingCheckoutKey);
+    return null;
+  }
 }
 
 function currentCheckout() {
@@ -39,20 +54,18 @@ async function initializePayments() {
   try {
     const config = await paymentRequest('payment-config');
     checkoutReady = config.enabled;
-    paymentMode = config.mode || null;
     if (!checkoutReady) {
-      setPaymentMessage('Checkout is awaiting Razorpay setup.');
+      setPaymentMessage('Checkout is awaiting Razorpay Test Mode setup.', 'paySetupPending');
       return;
     }
-    setPaymentMessage(paymentMode === 'live' ? 'Secure checkout via Razorpay.' : 'Razorpay Test Mode.');
     const pending = pendingCheckout();
     if (pending) {
       const order = await paymentRequest('payment-status', { token: pending.token, lookup: Boolean(pending.paymentId) });
       if (order?.state === 'captured') finishPayment(order, pending);
-      if (order?.state === 'authorized') setPaymentMessage('Payment received. Capture is pending. Check again shortly.');
+      if (order?.state === 'authorized') setPaymentMessage('Payment received. Capture is pending. Check again shortly.', 'payCapturePending');
     }
   } catch {
-    setPaymentMessage('Payment status is unavailable. Try again shortly.');
+    setPaymentMessage('Payment status is unavailable. Try again shortly.', 'payStatusUnavailable');
   } finally {
     updateCartUI();
   }
@@ -70,7 +83,7 @@ function finishPayment(order, pending) {
     saveState();
   }
   localStorage.removeItem(pendingCheckoutKey);
-  setPaymentMessage(order.paymentMode === 'live' ? 'Payment confirmed.' : 'Test payment confirmed.');
+  setPaymentMessage('Test payment confirmed.', 'payConfirmed');
   updateCartUI();
   updatePointsUI();
   closeCartDrawer();
@@ -102,7 +115,7 @@ async function processCheckout() {
   if (paymentBusy || !checkoutReady || !appState.cart.length) return;
   paymentBusy = true;
   updateCartUI();
-  setPaymentMessage('Preparing secure checkout…');
+  setPaymentMessage('Preparing secure checkout…', 'payPreparing');
   let checkoutOpen = false;
   try {
     const cart = currentCheckout();
@@ -114,7 +127,7 @@ async function processCheckout() {
         return;
       }
       if (previous?.state === 'authorized' || pending.paymentId) {
-        setPaymentMessage('Payment confirmation is still pending. Check again shortly.');
+        setPaymentMessage('Payment confirmation is still pending. Check again shortly.', 'payCapturePending');
         return;
       }
     }
@@ -125,27 +138,26 @@ async function processCheckout() {
 
     const order = await paymentRequest('create-order', { token: pending.token, ...pending.cart });
     const expected = CafeCatalog.summarize(appState.cart, appState.couponCode).total * 100;
-    if (order.amount !== expected) throw new Error('Your basket total has changed. Review it before paying.');
+    if (order.amount !== expected) throw new Error(typeof CafeI18n !== 'undefined' ? CafeI18n.t('payAmountChanged') : 'Your basket total has changed. Review it before paying.');
     await loadRazorpay();
     let verifying = false;
     const release = () => {
       paymentBusy = false;
       updateCartUI();
     };
-    const isLive = order.paymentMode === 'live' || paymentMode === 'live';
     const checkout = new Razorpay({
       key: order.keyId,
       order_id: order.orderId,
       amount: order.amount,
       currency: 'INR',
       name: 'Cup of Joy',
-      description: isLive ? 'Cafe order' : 'Cafe order · Test Mode',
+      description: 'Cafe order · Test Mode',
       theme: { color: '#25483b' },
       handler: async response => {
         verifying = true;
         pending.paymentId = response.razorpay_payment_id;
         rememberCheckout(pending);
-        setPaymentMessage(isLive ? 'Confirming your payment…' : 'Confirming your test payment…');
+        setPaymentMessage('Confirming your test payment…', 'payConfirming');
         try {
           const result = await paymentRequest('verify-payment', {
             token: pending.token,
@@ -154,9 +166,9 @@ async function processCheckout() {
             razorpay_signature: response.razorpay_signature
           });
           if (result.state === 'captured') finishPayment(result, pending);
-          else setPaymentMessage('Payment received. Capture is pending. Check again shortly.');
+          else setPaymentMessage('Payment received. Capture is pending. Check again shortly.', 'payCapturePending');
         } catch {
-          setPaymentMessage('Confirmation is pending. Use this button to check payment status again.');
+          setPaymentMessage('Confirmation is pending. Use this button to check payment status again.', 'payVerifyPending');
         } finally {
           release();
         }
@@ -165,11 +177,11 @@ async function processCheckout() {
         ondismiss: () => {
           if (verifying) return;
           release();
-          setPaymentMessage('Checkout closed. Your basket is saved.');
+          setPaymentMessage('Checkout closed. Your basket is saved.', 'payClosed');
         }
       }
     });
-    checkout.on('payment.failed', () => setPaymentMessage('The payment attempt failed. Retry in Razorpay Checkout.'));
+    checkout.on('payment.failed', () => setPaymentMessage('The payment attempt failed. Retry in Razorpay Checkout.', 'payFailed'));
     checkout.open();
     checkoutOpen = true;
   } catch (error) {

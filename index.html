@@ -2,7 +2,7 @@
 <html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="Explore chai, specialty coffee, café snacks and desserts at Cup of Joy.">
   <meta name="keywords" content="Cup of Joy, Chai, Masala Tea, Filter Coffee, Samosa, Cafe, Online Order, Kulhad Chai">
   <title>Cup of Joy | Freshly Brewed Tea, Coffee, Snacks & Extras</title>
@@ -19,30 +19,38 @@
         <div class="brand-icon">🍵</div>
         <div>
           <div class="brand-title">Cup of Joy</div>
-          <div class="brand-subtitle">Tea • Coffee • Snacks</div>
+          <div class="brand-subtitle" data-i18n="brandSubtitle">Tea • Coffee • Snacks</div>
         </div>
       </a>
 
       <!-- Nav Actions -->
       <div class="nav-actions">
+        <div class="lang-switcher" id="langSwitcher">
+          <button class="nav-btn lang-toggle-btn" id="langToggleBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="langMenu" title="Change language">
+            <span class="lang-globe" aria-hidden="true">🌐</span>
+            <span id="langCurrentShort">EN</span>
+            <span class="lang-caret" aria-hidden="true">▾</span>
+          </button>
+        </div>
+
         <button class="nav-btn" id="rewardsNavBtn" title="My Vouchers & Deals">
           <span>🎟️</span> <span id="navJoyPoints">Vouchers</span>
         </button>
 
-        <button class="nav-btn" id="trackOrderNavBtn" aria-label="Payment receipt">
-          <span>↗</span> <span class="btn-text-hide-mobile">Receipt</span>
+        <button class="nav-btn" id="trackOrderNavBtn" aria-label="Payment receipt" data-i18n-aria="navReceipt">
+          <span>↗</span> <span class="btn-text-hide-mobile" data-i18n="navReceipt">Receipt</span>
         </button>
 
         <button class="nav-btn" id="soundToggleBtn" title="Toggle Sound">
-          <span id="soundIcon">🔇</span> <span class="btn-text-hide-mobile">Sound off</span>
+          <span id="soundIcon">🔇</span> <span class="btn-text-hide-mobile" id="soundLabel">Sound off</span>
         </button>
 
         <button class="nav-btn" id="themeToggleBtn" title="Toggle Theme">
-          <span id="themeIcon">☀️</span> <span class="btn-text-hide-mobile">Warm Mode</span>
+          <span id="themeIcon">🌙</span> <span class="btn-text-hide-mobile" id="themeLabel">Dark Mode</span>
         </button>
 
         <button class="nav-btn" id="cartDrawerBtn">
-          <span>🛒 Basket</span>
+          <span>🛒 <span data-i18n="navBasket">Basket</span></span>
           <span class="badge-count" id="cartBadgeCount">0</span>
         </button>
       </div>
@@ -52,17 +60,17 @@
   <header class="hero">
     <div class="container hero-grid">
       <div class="hero-text-content">
-        <p class="hero-kicker">Chai, coffee & café bites</p>
-        <h1 class="hero-title">Good days<br>start with <em>a sip.</em></h1>
-        <p class="hero-desc">Spiced kulhad chai, South Indian filter coffee, and something warm from the kitchen.</p>
+        <p class="hero-kicker" data-i18n="heroKicker">Chai, coffee &amp; café bites</p>
+        <h1 class="hero-title" data-i18n-html="heroTitle">Good days<br>start with <em>a sip.</em></h1>
+        <p class="hero-desc" data-i18n="heroDesc">Spiced kulhad chai, South Indian filter coffee, and something warm from the kitchen.</p>
         <div class="hero-actions">
-          <a href="#menuSection" class="btn-primary">Explore the menu <span aria-hidden="true">↗</span></a>
-          <a href="#brewFinder" class="btn-secondary">Find my brew</a>
+          <a href="#menuSection" class="btn-primary"><span data-i18n="heroExplore">Explore the menu</span> <span aria-hidden="true">↗</span></a>
+          <a href="#brewFinder" class="btn-secondary" data-i18n="heroFindBrew">Find my brew</a>
         </div>
-        <a class="hero-voucher" href="#rewardsSection">10% off with <strong>CHAI10</strong></a>
+        <a class="hero-voucher" href="#rewardsSection" data-i18n-html="heroVoucher">10% off with <strong>CHAI10</strong></a>
       </div>
       <figure class="hero-image-card">
-        <img src="assets/images/hero.jpg" alt="Warm café counter at Cup of Joy" fetchpriority="high">
+        <img src="assets/images/hero.jpg" alt="Warm café counter at Cup of Joy" data-i18n-alt="heroImgAlt" fetchpriority="high">
       </figure>
     </div>
   </header>
@@ -70,12 +78,12 @@
   <section class="container" id="brewFinder" aria-labelledby="brewHeading">
     <div class="brew-panel">
       <div>
-        <h2 id="brewHeading">Find my brew</h2>
-        <p>Pick a craving for a drink and snack that go together.</p>
+        <h2 id="brewHeading" data-i18n="brewHeading">Find my brew</h2>
+        <p data-i18n="brewDesc">Pick a craving for a drink and snack that go together.</p>
         <div class="brew-options" aria-label="Cravings">
-          <button type="button" data-brew="cozy" aria-pressed="true">Warm & cosy</button>
-          <button type="button" data-brew="iced" aria-pressed="false">Iced & sweet</button>
-          <button type="button" data-brew="spicy" aria-pressed="false">Spicy & crisp</button>
+          <button type="button" data-brew="cozy" aria-pressed="true" data-i18n="brewCozy">Warm &amp; cosy</button>
+          <button type="button" data-brew="iced" aria-pressed="false" data-i18n="brewIced">Iced &amp; sweet</button>
+          <button type="button" data-brew="spicy" aria-pressed="false" data-i18n="brewSpicy">Spicy &amp; crisp</button>
         </div>
       </div>
       <div class="brew-pairing" id="brewPairing" aria-live="polite"></div>
@@ -86,25 +94,25 @@
   <section class="menu-section" id="menuSection">
     <div class="container">
       <div class="section-header">
-        <h2 class="section-title">The café menu</h2>
+        <h2 class="section-title" data-i18n="menuTitle">The café menu</h2>
       </div>
 
       <!-- Category Navigation Tabs -->
       <div class="category-tabs">
-        <button class="tab-btn active" data-category="all">
+        <button class="tab-btn active" data-category="all" data-i18n="tabAll">
           All items
         </button>
-        <button class="tab-btn" data-category="tea">
+        <button class="tab-btn" data-category="tea" data-i18n="tabTea">
           Tea
         </button>
-        <button class="tab-btn" data-category="coffee">
+        <button class="tab-btn" data-category="coffee" data-i18n="tabCoffee">
           Coffee
         </button>
-        <button class="tab-btn" data-category="snacks">
+        <button class="tab-btn" data-category="snacks" data-i18n="tabSnacks">
           Snacks
         </button>
-        <button class="tab-btn" data-category="desserts">Desserts</button>
-        <button class="tab-btn" data-category="extras">
+        <button class="tab-btn" data-category="desserts" data-i18n="tabDesserts">Desserts</button>
+        <button class="tab-btn" data-category="extras" data-i18n="tabExtras">
           Extras
         </button>
       </div>
@@ -113,17 +121,17 @@
       <div class="filter-bar">
         <div class="search-box">
           <span class="search-icon">🔍</span>
-          <input type="search" id="menuSearchInput" aria-label="Search the menu" placeholder="Search the menu">
+          <input type="search" id="menuSearchInput" aria-label="Search the menu" data-i18n-aria="searchPlaceholder" placeholder="Search the menu" data-i18n-placeholder="searchPlaceholder">
         </div>
 
         <div class="chip-filters">
-          <button class="chip active" data-filter="all">All Items</button>
-          <button class="chip" data-filter="fastfood">🍔 Fast Food</button>
-          <button class="chip" data-filter="new">New on the menu</button>
-          <button class="chip" data-filter="vegan">🌱 Vegan Friendly</button>
-          <button class="chip" data-filter="spicy">🌶️ Spicy Specials</button>
-          <button class="chip" data-filter="cold">❄️ Iced & Cold</button>
-          <button class="chip" data-filter="special">✨ Chef Specials</button>
+          <button class="chip active" data-filter="all" data-i18n="chipAll">All Items</button>
+          <button class="chip" data-filter="fastfood" data-i18n="chipFastfood">🍔 Fast Food</button>
+          <button class="chip" data-filter="new" data-i18n="chipNew">New on the menu</button>
+          <button class="chip" data-filter="vegan" data-i18n="chipVegan">🌱 Vegan Friendly</button>
+          <button class="chip" data-filter="spicy" data-i18n="chipSpicy">🌶️ Spicy Specials</button>
+          <button class="chip" data-filter="cold" data-i18n="chipCold">❄️ Iced &amp; Cold</button>
+          <button class="chip" data-filter="special" data-i18n="chipSpecial">✨ Chef Specials</button>
         </div>
       </div>
 
@@ -139,14 +147,14 @@
     <div class="rewards-banner">
       <div class="rewards-grid">
         <div>
-          <span class="rewards-badge">⭐ Joy Rewards Club</span>
-          <h2 class="rewards-title">Drink Chai, Earn Rewards!</h2>
-          <p class="rewards-desc">
+          <span class="rewards-badge" data-i18n="rewardsBadge">⭐ Joy Rewards Club</span>
+          <h2 class="rewards-title" data-i18n="rewardsTitle">Drink Chai, Earn Rewards!</h2>
+          <p class="rewards-desc" data-i18n="rewardsDesc">
             Explore café combos and voucher codes. Try CHAI10 for 10% off your basket.
           </p>
           <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-            <button class="btn-primary" id="viewVouchersBtn" onclick="openVouchersModal()">
-              <span>🎟️ View My Vouchers & Deals</span>
+            <button class="btn-primary" id="viewVouchersBtn">
+              <span data-i18n="rewardsBtn">🎟️ View My Vouchers &amp; Deals</span>
             </button>
           </div>
         </div>
@@ -154,12 +162,12 @@
         <div class="rewards-card-preview">
           <div class="rewards-points-head">
             <div>
-              <div style="font-size: 13px; color: #D4C5BC;">CURRENT BALANCE</div>
-              <div class="points-num"><span id="heroJoyPoints">0</span> Points</div>
+              <div style="font-size: 13px; color: #D4C5BC;" data-i18n="rewardsBalanceLabel">CURRENT BALANCE</div>
+              <div class="points-num"><span id="heroJoyPoints">0</span> <span data-i18n="rewardsPointsWord">Points</span></div>
             </div>
             <div style="font-size: 32px;">🏆</div>
           </div>
-          <div style="font-size: 12px; color: #FCD34D; font-weight: 600;">
+          <div style="font-size: 12px; color: #FCD34D; font-weight: 600;" data-i18n="rewardsSavedNote">
             Points are saved in this browser.
           </div>
         </div>
@@ -176,45 +184,45 @@
             <div class="brand-icon">🍵</div>
             <div>
               <div class="brand-title" style="color: white;">Cup of Joy</div>
-              <div class="brand-subtitle" style="color: #D4C5BC;">Tea • Coffee • Snacks</div>
+              <div class="brand-subtitle" style="color: #D4C5BC;" data-i18n="brandSubtitle">Tea • Coffee • Snacks</div>
             </div>
           </div>
-          <p style="color: #D4C5BC; font-size: 14px; max-width: 320px;">
+          <p style="color: #D4C5BC; font-size: 14px; max-width: 320px;" data-i18n="footerDesc">
             Bringing you the finest authentic spices, fresh bakery buns, and hand-pulled filter coffee with love and joy every day.
           </p>
         </div>
 
         <div class="footer-col">
-          <h4>Menu Quick Links</h4>
+          <h4 data-i18n="footerLinksTitle">Menu Quick Links</h4>
           <ul class="footer-links">
-            <li><a href="#menuSection">Masala Chai Specials</a></li>
-            <li><a href="#menuSection">South Indian Filter Coffee</a></li>
-            <li><a href="#menuSection">Crispy Samosa & Dips</a></li>
-            <li><a href="#menuSection">Boba & Extra Add-ons</a></li>
+            <li><a href="#menuSection" data-i18n="footerLink1">Masala Chai Specials</a></li>
+            <li><a href="#menuSection" data-i18n="footerLink2">South Indian Filter Coffee</a></li>
+            <li><a href="#menuSection" data-i18n="footerLink3">Crispy Samosa &amp; Dips</a></li>
+            <li><a href="#menuSection" data-i18n="footerLink4">Boba &amp; Extra Add-ons</a></li>
           </ul>
         </div>
 
         <div class="footer-col">
-          <h4>Operating Hours</h4>
+          <h4 data-i18n="footerHoursTitle">Operating Hours</h4>
           <ul class="footer-links">
-            <li>Mon - Fri: 7:00 AM - 11:00 PM</li>
-            <li>Sat - Sun: 7:00 AM - 11:30 PM</li>
+            <li data-i18n="footerHours1">Mon - Fri: 7:00 AM - 11:00 PM</li>
+            <li data-i18n="footerHours2">Sat - Sun: 7:00 AM - 11:30 PM</li>
           </ul>
         </div>
 
         <div class="footer-col">
-          <h4>Visit Our Café</h4>
-          <p style="color: #D4C5BC; font-size: 14px; margin-bottom: 10px;">
+          <h4 data-i18n="footerVisitTitle">Visit Our Café</h4>
+          <p style="color: #D4C5BC; font-size: 14px; margin-bottom: 10px;" data-i18n="footerAddress">
             📍 12 Joy Street, Tiruppur, Cafe Zone, City Center
           </p>
-          <p style="color: #D4C5BC; font-size: 14px;">
+          <p style="color: #D4C5BC; font-size: 14px;" data-i18n="footerPhone">
             📞 Order Hotline: +91 9791995197
           </p>
         </div>
       </div>
 
-      <div class="footer-bottom">
-        © 2026 Cup of Joy Café. All Rights Reserved. Built for real-world tea & coffee lovers.
+      <div class="footer-bottom" data-i18n="footerBottom">
+        © 2026 Cup of Joy Café. All Rights Reserved. Built for real-world tea &amp; coffee lovers.
       </div>
     </div>
   </footer>
@@ -240,11 +248,11 @@
 
       <div class="modal-footer">
         <div>
-          <div style="font-size: 12px; color: var(--text-secondary);">Calculated Total</div>
+          <div style="font-size: 12px; color: var(--text-secondary);" data-i18n="customizerTotalLabel">Calculated Total</div>
           <div class="total-preview" id="customizerTotalPrice">₹0</div>
         </div>
         <button class="btn-primary" id="addCustomizedToCartBtn">
-          <span>+ Add to Order</span>
+          <span data-i18n="customizerAddBtn">+ Add to Order</span>
         </button>
       </div>
     </div>
@@ -254,8 +262,8 @@
   <div class="cart-backdrop" id="cartBackdrop" hidden></div>
   <div class="cart-drawer" id="cartDrawer" role="dialog" aria-modal="true" aria-labelledby="cartHeading">
     <div class="cart-header">
-      <h3 id="cartHeading" style="font-size: 20px; font-weight: 800;">Your basket</h3>
-      <button class="btn-close" id="closeCartBtn" aria-label="Close basket">✕</button>
+      <h3 id="cartHeading" style="font-size: 20px; font-weight: 800;" data-i18n="cartHeading">Your basket</h3>
+      <button class="btn-close" id="closeCartBtn" aria-label="Close basket" data-i18n-aria="closeBasket">✕</button>
     </div>
 
     <div class="cart-body" id="cartItemsList">
@@ -264,28 +272,28 @@
 
     <div class="cart-footer">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-        <span style="font-size: 12px; color: var(--text-secondary); font-weight: 600;">Have a voucher code or deal?</span>
-        <button type="button" onclick="openVouchersModal()" style="background: none; border: none; color: var(--color-brand-primary); font-weight: 800; cursor: pointer; text-decoration: underline; font-size: 12px;">🎟️ View My Vouchers</button>
+        <span style="font-size: 12px; color: var(--text-secondary); font-weight: 600;" data-i18n="cartVoucherPrompt">Have a voucher code or deal?</span>
+        <button type="button" onclick="openVouchersModal()" style="background: none; border: none; color: var(--color-brand-primary); font-weight: 800; cursor: pointer; text-decoration: underline; font-size: 12px;" data-i18n="cartViewVouchers">🎟️ View My Vouchers</button>
       </div>
       <div class="coupon-box">
-        <input type="text" id="couponInput" placeholder="Enter coupon (e.g. CHAI10)">
-        <button class="btn-secondary" id="applyCouponBtn" style="padding: 8px 16px;">Apply</button>
+        <input type="text" id="couponInput" placeholder="Enter coupon (e.g. CHAI10)" data-i18n-placeholder="couponPlaceholder">
+        <button class="btn-secondary" id="applyCouponBtn" style="padding: 8px 16px;" data-i18n="btnApply">Apply</button>
       </div>
 
       <div class="bill-row">
-        <span>Item Subtotal</span>
+        <span data-i18n="billSubtotal">Item Subtotal</span>
         <span id="cartSubtotal">₹0</span>
       </div>
       <div class="bill-row">
-        <span>Tax (5%) & packaging (₹15)</span>
+        <span data-i18n="billTaxes">Tax (5%) &amp; packaging (₹15)</span>
         <span id="cartTaxes">₹0</span>
       </div>
       <div class="bill-row" style="color: var(--color-success);">
-        <span>Discount Promo</span>
+        <span data-i18n="billDiscount">Discount Promo</span>
         <span id="cartDiscount">-₹0</span>
       </div>
       <div class="bill-row total">
-        <span>Grand Total</span>
+        <span data-i18n="billTotal">Grand Total</span>
         <span id="cartGrandTotal">₹0</span>
       </div>
 
@@ -293,11 +301,11 @@
         🎁 Earn +0 Joy Points on this order
       </div>
 
-      <label class="order-mode" for="orderMode">Order type
-        <select id="orderMode"><option value="takeaway">Takeaway</option><option value="dine-in">Dine in</option></select>
+      <label class="order-mode" for="orderMode"><span data-i18n="orderTypeLabel">Order type</span>
+        <select id="orderMode"><option value="takeaway" data-i18n="modeTakeaway">Takeaway</option><option value="dine-in" data-i18n="modeDineIn">Dine in</option></select>
       </label>
-      <p class="payment-message" id="paymentMessage" role="status">Secure checkout via Razorpay</p>
-      <button class="btn-primary" id="checkoutBtn" type="button">Pay with Razorpay</button>
+      <p class="payment-message" id="paymentMessage" role="status" data-i18n="payDefault">Razorpay Test Mode</p>
+      <button class="btn-primary" id="checkoutBtn" type="button" data-i18n="checkoutBtn">Pay</button>
     </div>
   </div>
 
@@ -324,28 +332,28 @@
     <div class="modal-box vouchers-modal-box">
       <div class="modal-header">
         <div>
-          <h3 class="modal-title">🎟️ My Vouchers & Bakery Deals</h3>
-          <div style="font-size: 12px; color: var(--color-brand-primary); font-weight: 600;">Exclusive discounts & bakery combo specials</div>
+          <h3 class="modal-title" data-i18n="vouchersTitle">🎟️ My Vouchers &amp; Bakery Deals</h3>
+          <div style="font-size: 12px; color: var(--color-brand-primary); font-weight: 600;" data-i18n="vouchersSubtitle">Exclusive discounts &amp; bakery combo specials</div>
         </div>
-        <button class="btn-close" id="closeVouchersBtn" onclick="closeVouchersModal()">✕</button>
+        <button class="btn-close" id="closeVouchersBtn">✕</button>
       </div>
 
       <div class="modal-body">
         <!-- Balance Header -->
         <div class="voucher-balance-banner">
           <div>
-            <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.8;">Joy Club Balance</div>
-            <div style="font-size: 20px; font-weight: 800; color: #FCD34D;"><span id="voucherModalPoints">0</span> Points Available</div>
+            <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.8;" data-i18n="vouchersClubBalance">Joy Club Balance</div>
+            <div style="font-size: 20px; font-weight: 800; color: #FCD34D;"><span id="voucherModalPoints">0</span> <span data-i18n="vouchersAvailable">Points Available</span></div>
           </div>
-          <div style="font-size: 12px; background: rgba(217, 119, 6, 0.25); border: 1px solid rgba(253, 211, 77, 0.4); padding: 4px 10px; border-radius: 999px; color: #FCD34D; font-weight: 700;">
+          <div style="font-size: 12px; background: rgba(217, 119, 6, 0.25); border: 1px solid rgba(253, 211, 77, 0.4); padding: 4px 10px; border-radius: 999px; color: #FCD34D; font-weight: 700;" data-i18n="vouchersActiveBadge">
             🎁 5 Active Deals
           </div>
         </div>
 
         <!-- Tab Switcher -->
         <div class="voucher-tabs">
-          <button class="v-tab-btn active" id="vTabCombos" onclick="switchVoucherTab('combos')">🔥 Bakery Combos</button>
-          <button class="v-tab-btn" id="vTabCoupons" onclick="switchVoucherTab('coupons')">🏷️ Discount Cards</button>
+          <button class="v-tab-btn active" id="vTabCombos" onclick="switchVoucherTab('combos')" data-i18n="vouchersTabCombos">🔥 Bakery Combos</button>
+          <button class="v-tab-btn" id="vTabCoupons" onclick="switchVoucherTab('coupons')" data-i18n="vouchersTabCoupons">🏷️ Discount Cards</button>
         </div>
 
         <!-- Pane 1: Bakery Combos -->
@@ -361,10 +369,21 @@
     </div>
   </div>
 
+  <!-- Language Picker Portal (outside navbar so backdrop-filter never clips fixed positioning) -->
+  <div class="lang-backdrop" id="langBackdrop" hidden></div>
+  <div class="lang-menu" id="langMenu" role="menu" aria-labelledby="langHeading" hidden>
+    <div class="lang-menu-head">
+      <div class="lang-menu-title" id="langHeading" data-i18n="langHeading">Menu language</div>
+      <div class="lang-menu-hint" data-i18n="langHint">Switches text &amp; dish names instantly</div>
+    </div>
+    <div class="lang-menu-list" id="langMenuList"></div>
+  </div>
+
   <!-- Toast Notification Container -->
   <div class="toast-container" id="toastContainer"></div>
 
   <script src="catalog.js"></script>
+  <script src="i18n.js"></script>
   <script src="payments.js"></script>
   <script src="app.js"></script>
 </body>

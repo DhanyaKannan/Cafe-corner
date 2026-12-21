@@ -10,7 +10,7 @@ const staticFiles = new Map([
   ['/index.html', ['index.html', 'text/html; charset=utf-8']],
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
   ['/storefront.css', ['storefront.css', 'text/css; charset=utf-8']],
-  ...['catalog.js', 'app.js', 'payments.js'].map(file => ['/' + file, [file, 'text/javascript; charset=utf-8']])
+  ...['catalog.js', 'i18n.js', 'app.js', 'payments.js'].map(file => ['/' + file, [file, 'text/javascript; charset=utf-8']])
 ]);
 const checkoutToken = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const paymentIdFormat = /^pay_[a-z0-9]+$/i;
@@ -29,7 +29,7 @@ function json(res, status, body) {
 }
 
 async function readBody(req) {
-  if (req.headers['content-type']?.split(';')[0] !== 'application/json') {
+  if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
     throw new HttpError(415, 'Send checkout data as JSON.');
   }
   const chunks = [];
@@ -69,10 +69,7 @@ function createCafeServer({
   dbPath = process.env.CAFE_DB_PATH || join(__dirname, 'data', 'orders.sqlite'),
   fetchPayment = fetch
 } = {}) {
-  const testMode = /^rzp_test_[A-Za-z0-9]+$/.test(keyId);
-  const liveMode = /^rzp_live_[A-Za-z0-9]+$/.test(keyId);
-  const paymentMode = testMode ? 'test' : liveMode ? 'live' : null;
-  const enabled = Boolean(paymentMode) && Boolean(secret.trim());
+  const enabled = /^rzp_test_[A-Za-z0-9]+$/.test(keyId) && Boolean(secret);
   if (dbPath !== ':memory:') mkdirSync(dirname(dbPath), { recursive: true });
   const db = new DatabaseSync(dbPath);
   db.exec(`
@@ -108,7 +105,7 @@ function createCafeServer({
       throw new HttpError(502, 'Could not reach Razorpay. Try again shortly.');
     }
     console.error('Razorpay API returned HTTP', response.status);
-    throw new HttpError(502, 'Razorpay could not complete that request. Check the API configuration and try again.');
+    throw new HttpError(502, 'Razorpay could not complete that request. Check the test configuration and try again.');
   }
 
   function publicOrder(order, state = 'created') {
@@ -120,8 +117,7 @@ function createCafeServer({
       paymentId: order.payment_id,
       state: order.payment_id ? 'captured' : state,
       total: basket.total,
-      mode: basket.mode,
-      paymentMode
+      mode: basket.mode
     };
   }
 
@@ -199,9 +195,9 @@ function createCafeServer({
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     try {
       const path = new URL(req.url, 'http://localhost').pathname;
-      if (req.method === 'GET' && path === '/api/payment-config') return json(res, 200, { enabled, mode: paymentMode });
+      if (req.method === 'GET' && path === '/api/payment-config') return json(res, 200, { enabled });
       if (req.method === 'POST' && ['/api/create-order', '/api/payment-status', '/api/verify-payment'].includes(path)) {
-        if (!enabled) throw new HttpError(503, 'Set up Razorpay API keys in the server environment.');
+        if (!enabled) throw new HttpError(503, 'Set up Razorpay Test Mode in the server environment.');
         if (req.headers['sec-fetch-site'] === 'cross-site') throw new HttpError(403, 'Open checkout from the café website.');
         const body = await readBody(req);
         if (typeof body.token !== 'string' || !checkoutToken.test(body.token)) {
