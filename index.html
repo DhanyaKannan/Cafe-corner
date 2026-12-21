@@ -3,25 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Cup of Joy - Premium Artisan Tea, Coffee, Snacks & Add-ons. Order hot Masala Chai, Filter Coffee, Samosas, and custom cold brews online with live order tracking.">
+  <meta name="description" content="Explore chai, specialty coffee, café snacks and desserts at Cup of Joy.">
   <meta name="keywords" content="Cup of Joy, Chai, Masala Tea, Filter Coffee, Samosa, Cafe, Online Order, Kulhad Chai">
   <title>Cup of Joy | Freshly Brewed Tea, Coffee, Snacks & Extras</title>
-  <link rel="stylesheet" href="styles.css?v=2.5">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="storefront.css">
 </head>
 <body>
-
-  <!-- Live Operational Status Bar -->
-  <div class="status-bar">
-    <div class="container status-content">
-      <div class="status-badge">
-        <span class="pulse-dot"></span>
-        <span>Open Now • Live Kitchen Brewing • Est. Wait: ~12 Mins</span>
-      </div>
-      <div class="ticker-text">
-        🎉 Welcome Offer: Get 10% OFF with code <strong>CHAI10</strong> | Free Kulhad Chai on 100 Joy Points!
-      </div>
-    </div>
-  </div>
 
   <!-- Navigation Bar -->
   <nav class="navbar">
@@ -38,15 +26,15 @@
       <!-- Nav Actions -->
       <div class="nav-actions">
         <button class="nav-btn" id="rewardsNavBtn" title="My Vouchers & Deals">
-          <span>🎟️</span> <span id="navJoyPoints">My Vouchers (140 Pts)</span>
+          <span>🎟️</span> <span id="navJoyPoints">Vouchers</span>
         </button>
 
-        <button class="nav-btn" id="trackOrderNavBtn">
-          <span>📦</span> Track Order
+        <button class="nav-btn" id="trackOrderNavBtn" aria-label="Payment receipt">
+          <span>↗</span> <span class="btn-text-hide-mobile">Receipt</span>
         </button>
 
         <button class="nav-btn" id="soundToggleBtn" title="Toggle Sound">
-          <span id="soundIcon">🔊</span> <span class="btn-text-hide-mobile">Sound On</span>
+          <span id="soundIcon">🔇</span> <span class="btn-text-hide-mobile">Sound off</span>
         </button>
 
         <button class="nav-btn" id="themeToggleBtn" title="Toggle Theme">
@@ -61,84 +49,63 @@
     </div>
   </nav>
 
-  <!-- Hero Section -->
   <header class="hero">
     <div class="container hero-grid">
       <div class="hero-text-content">
-        <div class="hero-tag">
-          <span>✨ Artisan Chai & Specialty Coffee</span>
-        </div>
-        <h1 class="hero-title">
-          Freshly Brewed <span>Happiness</span> in Every Single Cup.
-        </h1>
-        <p class="hero-desc">
-          Experience authentic Kulhad Masala Chai, South Indian Filter Coffee, crispy warm Samosas & delicious gourmet extras prepared fresh to order.
-        </p>
-        
+        <p class="hero-kicker">Chai, coffee & café bites</p>
+        <h1 class="hero-title">Good days<br>start with <em>a sip.</em></h1>
+        <p class="hero-desc">Spiced kulhad chai, South Indian filter coffee, and something warm from the kitchen.</p>
         <div class="hero-actions">
-          <a href="#menuSection" class="btn-primary" style="text-decoration: none;">
-            <span>🍵 Order Online Now</span>
-          </a>
-          <button class="btn-secondary" onclick="openVouchersModal()">
-            <span>🎟️ My Vouchers & Deals</span>
-          </button>
+          <a href="#menuSection" class="btn-primary">Explore the menu <span aria-hidden="true">↗</span></a>
+          <a href="#brewFinder" class="btn-secondary">Find my brew</a>
         </div>
-
-        <div class="hero-stats">
-          <div class="stat-item">
-            <h4>100%</h4>
-            <p>Whole Spices</p>
-          </div>
-          <div class="stat-item">
-            <h4>4.9 ★</h4>
-            <p>50k+ Happy Lovers</p>
-          </div>
-          <div class="stat-item">
-            <h4><span id="heroJoyPoints">140</span></h4>
-            <p>Joy Points Earned</p>
-          </div>
-        </div>
+        <a class="hero-voucher" href="#rewardsSection">10% off with <strong>CHAI10</strong></a>
       </div>
-
-      <div class="hero-image-wrapper">
-        <div class="hero-image-card">
-          <img src="assets/images/hero.jpg" alt="Cup of Joy Cafe Ambiance">
-          <div class="hero-floating-badge">
-            <span style="font-size: 24px;">🔥</span>
-            <div>
-              <div style="font-weight: 700; font-size: 14px;">Brewing Live Right Now</div>
-              <div style="font-size: 12px; color: #FCD34D;">Fresh Kulhad Chai & Bun Maska</div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <figure class="hero-image-card">
+        <img src="assets/images/hero.jpg" alt="Warm café counter at Cup of Joy" fetchpriority="high">
+      </figure>
     </div>
   </header>
+
+  <section class="container" id="brewFinder" aria-labelledby="brewHeading">
+    <div class="brew-panel">
+      <div>
+        <h2 id="brewHeading">Find my brew</h2>
+        <p>Pick a craving for a drink and snack that go together.</p>
+        <div class="brew-options" aria-label="Cravings">
+          <button type="button" data-brew="cozy" aria-pressed="true">Warm & cosy</button>
+          <button type="button" data-brew="iced" aria-pressed="false">Iced & sweet</button>
+          <button type="button" data-brew="spicy" aria-pressed="false">Spicy & crisp</button>
+        </div>
+      </div>
+      <div class="brew-pairing" id="brewPairing" aria-live="polite"></div>
+    </div>
+  </section>
 
   <!-- Menu Section -->
   <section class="menu-section" id="menuSection">
     <div class="container">
       <div class="section-header">
-        <div class="section-subtitle">OUR CRAFTED SELECTION</div>
-        <h2 class="section-title">Tea, Coffee, Snacks, Fast Food & Extras</h2>
+        <h2 class="section-title">The café menu</h2>
       </div>
 
       <!-- Category Navigation Tabs -->
       <div class="category-tabs">
         <button class="tab-btn active" data-category="all">
-          <span class="tab-icon">✨</span> All Crafted Items
+          All items
         </button>
         <button class="tab-btn" data-category="tea">
-          <span class="tab-icon">🍵</span> Tea (Chai)
+          Tea
         </button>
         <button class="tab-btn" data-category="coffee">
-          <span class="tab-icon">☕</span> Specialty Coffee
+          Coffee
         </button>
         <button class="tab-btn" data-category="snacks">
-          <span class="tab-icon">🍔</span> Snacks & Fast Food
+          Snacks
         </button>
+        <button class="tab-btn" data-category="desserts">Desserts</button>
         <button class="tab-btn" data-category="extras">
-          <span class="tab-icon">✨</span> Extras & Add-ons
+          Extras
         </button>
       </div>
 
@@ -146,13 +113,13 @@
       <div class="filter-bar">
         <div class="search-box">
           <span class="search-icon">🔍</span>
-          <input type="text" id="menuSearchInput" placeholder="Search Chai, Burger, Momos, Sandwich, Cold Brew...">
+          <input type="search" id="menuSearchInput" aria-label="Search the menu" placeholder="Search the menu">
         </div>
 
         <div class="chip-filters">
           <button class="chip active" data-filter="all">All Items</button>
           <button class="chip" data-filter="fastfood">🍔 Fast Food</button>
-          <button class="chip" data-filter="bestseller">🔥 Bestsellers</button>
+          <button class="chip" data-filter="new">New on the menu</button>
           <button class="chip" data-filter="vegan">🌱 Vegan Friendly</button>
           <button class="chip" data-filter="spicy">🌶️ Spicy Specials</button>
           <button class="chip" data-filter="cold">❄️ Iced & Cold</button>
@@ -175,7 +142,7 @@
           <span class="rewards-badge">⭐ Joy Rewards Club</span>
           <h2 class="rewards-title">Drink Chai, Earn Rewards!</h2>
           <p class="rewards-desc">
-            Earn 10 Joy Points for every ₹100 spent. Redeem your points for free Kulhad Chai, extra syrups, samosa dips, or instant bill discounts.
+            Explore café combos and voucher codes. Try CHAI10 for 10% off your basket.
           </p>
           <div style="display: flex; gap: 12px; flex-wrap: wrap;">
             <button class="btn-primary" id="viewVouchersBtn" onclick="openVouchersModal()">
@@ -188,15 +155,12 @@
           <div class="rewards-points-head">
             <div>
               <div style="font-size: 13px; color: #D4C5BC;">CURRENT BALANCE</div>
-              <div class="points-num">140 Points</div>
+              <div class="points-num"><span id="heroJoyPoints">0</span> Points</div>
             </div>
             <div style="font-size: 32px;">🏆</div>
           </div>
-          <div class="progress-bar-bg">
-            <div class="progress-bar-fill"></div>
-          </div>
           <div style="font-size: 12px; color: #FCD34D; font-weight: 600;">
-            Only 60 points needed to unlock FREE Kulhad Masala Chai!
+            Points are saved in this browser.
           </div>
         </div>
       </div>
@@ -235,7 +199,6 @@
           <ul class="footer-links">
             <li>Mon - Fri: 7:00 AM - 11:00 PM</li>
             <li>Sat - Sun: 7:00 AM - 11:30 PM</li>
-            <li style="color: var(--color-brand-primary); font-weight: 700;">🟢 Brewing Live Now</li>
           </ul>
         </div>
 
@@ -288,10 +251,11 @@
   </div>
 
   <!-- Cart Drawer -->
-  <div class="cart-drawer" id="cartDrawer">
+  <div class="cart-backdrop" id="cartBackdrop" hidden></div>
+  <div class="cart-drawer" id="cartDrawer" role="dialog" aria-modal="true" aria-labelledby="cartHeading">
     <div class="cart-header">
-      <h3 style="font-size: 20px; font-weight: 800;">Your Order Basket</h3>
-      <button class="btn-close" id="closeCartBtn">✕</button>
+      <h3 id="cartHeading" style="font-size: 20px; font-weight: 800;">Your basket</h3>
+      <button class="btn-close" id="closeCartBtn" aria-label="Close basket">✕</button>
     </div>
 
     <div class="cart-body" id="cartItemsList">
@@ -313,7 +277,7 @@
         <span id="cartSubtotal">₹0</span>
       </div>
       <div class="bill-row">
-        <span>Taxes & Packaging (5%)</span>
+        <span>Tax (5%) & packaging (₹15)</span>
         <span id="cartTaxes">₹0</span>
       </div>
       <div class="bill-row" style="color: var(--color-success);">
@@ -329,9 +293,11 @@
         🎁 Earn +0 Joy Points on this order
       </div>
 
-      <button class="btn-primary" id="checkoutBtn" style="width: 100%; justify-content: center;">
-        <span>Place Order Now ➔</span>
-      </button>
+      <label class="order-mode" for="orderMode">Order type
+        <select id="orderMode"><option value="takeaway">Takeaway</option><option value="dine-in">Dine in</option></select>
+      </label>
+      <p class="payment-message" id="paymentMessage" role="status">Secure checkout via Razorpay</p>
+      <button class="btn-primary" id="checkoutBtn" type="button">Pay with Razorpay</button>
     </div>
   </div>
 
@@ -347,37 +313,8 @@
       </div>
 
       <div class="modal-body tracker-box">
-        <div style="font-size: 14px; font-weight: 700; color: var(--text-secondary);">ESTIMATED PREPARATION TIME</div>
-        <div class="timer-countdown">08:45</div>
-        <p style="font-size: 13px; color: var(--color-brand-primary); font-weight: 700; margin-bottom: 24px;" id="trackerStatusDesc">
-          Barista is brewing your order fresh!
-        </p>
-
-        <!-- Stepper -->
-        <div class="order-stepper">
-          <div class="step-node active">
-            <div class="step-icon">📋</div>
-            <div class="step-label">Placed</div>
-          </div>
-          <div class="step-node active">
-            <div class="step-icon">☕</div>
-            <div class="step-label">Brewing</div>
-          </div>
-          <div class="step-node">
-            <div class="step-icon">🔍</div>
-            <div class="step-label">Inspecting</div>
-          </div>
-          <div class="step-node">
-            <div class="step-icon">🎉</div>
-            <div class="step-label">Ready</div>
-          </div>
-        </div>
-
-        <div style="background: var(--bg-main); padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); text-align: left; font-size: 13px;">
-          <div style="font-weight: 700; margin-bottom: 4px;">Store Location:</div>
-          <div>Cup of Joy Main Outlet • Counter #3</div>
-          <div style="color: var(--text-secondary); margin-top: 4px;">Show your Order ID to the barista when picking up!</div>
-        </div>
+        <p id="trackerStatusDesc"></p>
+        <p id="receiptPaymentId"></p>
       </div>
     </div>
   </div>
@@ -398,7 +335,7 @@
         <div class="voucher-balance-banner">
           <div>
             <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.8;">Joy Club Balance</div>
-            <div style="font-size: 20px; font-weight: 800; color: #FCD34D;"><span id="voucherModalPoints">140</span> Points Available</div>
+            <div style="font-size: 20px; font-weight: 800; color: #FCD34D;"><span id="voucherModalPoints">0</span> Points Available</div>
           </div>
           <div style="font-size: 12px; background: rgba(217, 119, 6, 0.25); border: 1px solid rgba(253, 211, 77, 0.4); padding: 4px 10px; border-radius: 999px; color: #FCD34D; font-weight: 700;">
             🎁 5 Active Deals
@@ -427,6 +364,8 @@
   <!-- Toast Notification Container -->
   <div class="toast-container" id="toastContainer"></div>
 
+  <script src="catalog.js"></script>
+  <script src="payments.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
