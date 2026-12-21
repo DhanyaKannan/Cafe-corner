@@ -5,23 +5,15 @@
   /* Color Palette - Warm Cafe Theme */
   --color-brand-primary: #D97706; /* Amber Gold */
   --color-brand-hover: #B45309;
-  --color-espresso: #2D1810;
   --color-dark-roast: #1C0F0A;
   --color-cream: #FFFBEB;
-  --color-cream-card: #FFFFFF;
-  --color-text-dark: #1E293B;
-  --color-text-muted: #64748B;
-  --color-text-light: #F8FAFC;
-  --color-border: #E2E8F0;
   --color-border-dark: #334155;
   --color-success: #16A34A;
   --color-success-bg: #DCFCE7;
-  --color-warning: #EA580C;
   
   /* System variables - Light Mode Default */
   --bg-main: #FDFBF7;
   --bg-card: #FFFFFF;
-  --bg-card-hover: #FFF9F2;
   --bg-nav: rgba(253, 251, 247, 0.94);
   --text-main: #2D1810;
   --text-secondary: #524741;
@@ -40,7 +32,6 @@
 [data-theme="dark"] {
   --bg-main: #120A07;
   --bg-card: #1E120C;
-  --bg-card-hover: #2A1A12;
   --bg-nav: rgba(18, 10, 7, 0.94);
   --text-main: #FDFBF7;
   --text-secondary: #D4C5BC;

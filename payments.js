@@ -34,7 +34,8 @@ function currentCheckout() {
   return {
     selections: appState.cart.map(line => ({ id: line.id, qty: line.qty, options: CafeCatalog.legacyOptions(line) })),
     mode: appState.orderMode,
-    coupon: appState.couponCode
+    coupon: appState.couponCode,
+    customer: collectCustomerDetails()
   };
 }
 
@@ -113,6 +114,11 @@ function loadRazorpay() {
 
 async function processCheckout() {
   if (paymentBusy || !checkoutReady || !appState.cart.length) return;
+  const validation = validateCustomerForm();
+  if (!validation.ok) {
+    setPaymentMessage(validation.message, validation.key);
+    return;
+  }
   paymentBusy = true;
   updateCartUI();
   setPaymentMessage('Preparing secure checkout…', 'payPreparing');
@@ -137,7 +143,7 @@ async function processCheckout() {
     }
 
     const order = await paymentRequest('create-order', { token: pending.token, ...pending.cart });
-    const expected = CafeCatalog.summarize(appState.cart, appState.couponCode).total * 100;
+    const expected = CafeCatalog.summarize(appState.cart, appState.couponCode, appState.orderMode).total * 100;
     if (order.amount !== expected) throw new Error(typeof CafeI18n !== 'undefined' ? CafeI18n.t('payAmountChanged') : 'Your basket total has changed. Review it before paying.');
     await loadRazorpay();
     let verifying = false;
@@ -152,6 +158,11 @@ async function processCheckout() {
       currency: 'INR',
       name: 'Cup of Joy',
       description: 'Cafe order · Test Mode',
+      prefill: {
+        name: cart.customer.name,
+        contact: '+91' + cart.customer.phone,
+        email: cart.customer.email || undefined
+      },
       theme: { color: '#25483b' },
       handler: async response => {
         verifying = true;

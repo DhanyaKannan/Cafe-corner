@@ -127,6 +127,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initUI();
   setupLanguageSwitcher();
   syncToggleLabels();
+  setupCustomerForm();
   renderMenu();
   updateCartUI();
   updatePointsUI();
@@ -273,6 +274,8 @@ function initUI() {
 
   document.getElementById('orderMode').addEventListener('change', event => {
     appState.orderMode = event.target.value;
+    syncOrderModeFields();
+    updateCartUI();
   });
 
   // Category Tabs
@@ -322,7 +325,7 @@ function initUI() {
   document.getElementById('cartDrawer').addEventListener('keydown', event => {
     if (event.key === 'Escape') closeCartDrawer();
     if (event.key !== 'Tab') return;
-    const controls = Array.from(event.currentTarget.querySelectorAll('button, input, select')).filter(control => !control.disabled);
+    const controls = Array.from(event.currentTarget.querySelectorAll('button, input, select, textarea')).filter(control => !control.disabled && control.offsetParent !== null);
     const first = controls[0];
     const last = controls.at(-1);
     if (event.shiftKey && document.activeElement === first) {
@@ -840,15 +843,20 @@ function updateCartUI() {
     `;
     document.getElementById('cartSubtotal').innerText = '₹0';
     document.getElementById('cartTaxes').innerText = '₹0';
+    const feeRowEmpty = document.getElementById('deliveryFeeRow');
+    if (feeRowEmpty) feeRowEmpty.hidden = true;
     document.getElementById('cartDiscount').innerText = '-₹0';
     document.getElementById('cartGrandTotal').innerText = '₹0';
     document.getElementById('pointsGainPreview').innerText = CafeI18n.t('pointsPreview', { pts: 0 });
     document.getElementById('checkoutBtn').disabled = true;
+    document.getElementById('orderMode').disabled = false;
+    setCustomerFieldsDisabled(false);
     return;
   }
 
   document.getElementById('checkoutBtn').disabled = paymentBusy || !checkoutReady;
   document.getElementById('orderMode').disabled = paymentBusy;
+  setCustomerFieldsDisabled(paymentBusy);
 
   cartList.innerHTML = appState.cart.map(item => {
     const catalogItem = MENU_ITEMS.find(entry => entry.id === item.id);
@@ -876,9 +884,14 @@ function updateCartUI() {
   `;
   }).join('');
 
-  const { subtotal, taxes, discount, total: grandTotal } = summarize(appState.cart, appState.couponCode);
+  const { subtotal, taxes, deliveryFee, discount, total: grandTotal } = summarize(appState.cart, appState.couponCode, appState.orderMode);
   document.getElementById('cartSubtotal').innerText = `₹${subtotal}`;
   document.getElementById('cartTaxes').innerText = `₹${taxes}`;
+  const feeRow = document.getElementById('deliveryFeeRow');
+  if (feeRow) {
+    feeRow.hidden = deliveryFee <= 0;
+    document.getElementById('cartDeliveryFee').innerText = `₹${deliveryFee}`;
+  }
   document.getElementById('cartDiscount').innerText = `-₹${discount}`;
   document.getElementById('cartGrandTotal').innerText = `₹${grandTotal}`;
 
@@ -924,15 +937,153 @@ function updatePointsUI() {
   if (voucherModalPoints) voucherModalPoints.innerText = appState.joyPoints;
 }
 
+const CUSTOMER_STORAGE_KEY = 'cup_of_joy_customer';
+const CUSTOMER_FIELD_IDS = ['customerName', 'customerPhone', 'customerEmail', 'customerTable', 'customerNote', 'customerAddress', 'customerLandmark', 'customerPincode'];
+
+function setupCustomerForm() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CUSTOMER_STORAGE_KEY) || '{}');
+    if (saved && typeof saved === 'object') {
+      const map = {
+        customerName: saved.name,
+        customerPhone: saved.phone,
+        customerEmail: saved.email,
+        customerTable: saved.table,
+        customerNote: saved.note,
+        customerAddress: saved.address,
+        customerLandmark: saved.landmark,
+        customerPincode: saved.pincode
+      };
+      for (const [id, val] of Object.entries(map)) {
+        const el = document.getElementById(id);
+        if (el && typeof val === 'string') el.value = val;
+      }
+    }
+  } catch {
+    // Ignore invalid saved customer data
+  }
+  CUSTOMER_FIELD_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', () => {
+      el.classList.remove('field-invalid');
+      saveCustomerDraft();
+    });
+  });
+  syncOrderModeFields();
+}
+
+function syncOrderModeFields() {
+  const mode = appState.orderMode;
+  const dineInField = document.getElementById('dineInField');
+  const takeawayField = document.getElementById('takeawayField');
+  const deliveryFields = document.getElementById('deliveryFields');
+  if (dineInField) dineInField.hidden = mode !== 'dine-in';
+  if (takeawayField) takeawayField.hidden = mode !== 'takeaway';
+  if (deliveryFields) deliveryFields.hidden = mode !== 'delivery';
+}
+
+function setCustomerFieldsDisabled(disabled) {
+  CUSTOMER_FIELD_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.disabled = disabled;
+  });
+}
+
+function collectCustomerDetails() {
+  const val = id => (document.getElementById(id)?.value || '').trim();
+  const mode = appState.orderMode;
+  const rawPhone = val('customerPhone').replace(/\D/g, '');
+  const phone = rawPhone.length === 12 && rawPhone.startsWith('91') ? rawPhone.slice(2) : rawPhone;
+  const customer = { name: val('customerName'), phone, email: val('customerEmail') };
+  if (mode === 'dine-in') customer.table = val('customerTable');
+  else if (mode === 'takeaway' && val('customerNote')) customer.note = val('customerNote');
+  else if (mode === 'delivery') {
+    customer.address = val('customerAddress');
+    if (val('customerLandmark')) customer.landmark = val('customerLandmark');
+    customer.pincode = val('customerPincode').replace(/\D/g, '');
+  }
+  return customer;
+}
+
+function saveCustomerDraft() {
+  try {
+    const val = id => (document.getElementById(id)?.value || '').trim();
+    localStorage.setItem(CUSTOMER_STORAGE_KEY, JSON.stringify({
+      name: val('customerName'),
+      phone: val('customerPhone'),
+      email: val('customerEmail'),
+      table: val('customerTable'),
+      note: val('customerNote'),
+      address: val('customerAddress'),
+      landmark: val('customerLandmark'),
+      pincode: val('customerPincode')
+    }));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function validateCustomerForm() {
+  CUSTOMER_FIELD_IDS.forEach(id => document.getElementById(id)?.classList.remove('field-invalid'));
+  const fail = (id, key) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.classList.add('field-invalid');
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.focus();
+    }
+    return { ok: false, key, message: CafeI18n.t(key) };
+  };
+  const customer = collectCustomerDetails();
+  const rawPhone = (document.getElementById('customerPhone')?.value || '').trim();
+  if (customer.name.length < 2) return fail('customerName', 'errName');
+  if (!/^\+?[\d\s()-]+$/.test(rawPhone) || !/^\d{10}$/.test(customer.phone)) return fail('customerPhone', 'errPhone');
+  if (customer.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) return fail('customerEmail', 'errEmail');
+  if (appState.orderMode === 'dine-in' && !customer.table) return fail('customerTable', 'errTable');
+  if (appState.orderMode === 'delivery') {
+    if (!customer.address || customer.address.length < 6) return fail('customerAddress', 'errAddress');
+    if (!/^\d{6}$/.test(customer.pincode || '')) return fail('customerPincode', 'errPincode');
+  }
+  saveCustomerDraft();
+  return { ok: true, customer };
+}
+
 function openTrackerModal() {
   const order = appState.activeOrder;
+  const modeKey = order.mode === 'dine-in' ? 'modeDineIn' : (order.mode === 'delivery' ? 'modeDelivery' : 'modeTakeaway');
   document.getElementById('trackerOrderId').textContent = order.paymentId ? CafeI18n.t('receiptTitle') : CafeI18n.t('receiptDemoTitle');
-  document.getElementById('trackerOrderMode').textContent = order.mode === 'dine-in' ? CafeI18n.t('modeDineIn') : CafeI18n.t('modeTakeaway');
+  document.getElementById('trackerOrderMode').textContent = CafeI18n.t(modeKey);
   document.getElementById('trackerStatusDesc').textContent = order.paymentId
     ? CafeI18n.t('receiptConfirmed', { total: order.total })
     : CafeI18n.t('receiptDemoDesc');
   document.getElementById('receiptPaymentId').textContent = order.paymentId || order.id;
+
+  const detailsEl = document.getElementById('receiptCustomerDetails');
+  if (detailsEl) {
+    const c = order.customer;
+    const rows = [];
+    if (c?.name) rows.push([CafeI18n.t('receiptLabelName'), c.name]);
+    if (c?.phone) rows.push([CafeI18n.t('receiptLabelPhone'), c.phone]);
+    if (c?.email) rows.push([CafeI18n.t('receiptLabelEmail'), c.email]);
+    if (c?.table) rows.push([CafeI18n.t('receiptLabelTable'), c.table]);
+    if (c?.note) rows.push([CafeI18n.t('receiptLabelPickup'), c.note]);
+    if (c?.address) rows.push([CafeI18n.t('receiptLabelAddress'), c.address]);
+    if (c?.landmark) rows.push([CafeI18n.t('receiptLabelLandmark'), c.landmark]);
+    if (c?.pincode) rows.push([CafeI18n.t('receiptLabelPincode'), c.pincode]);
+    if (order.deliveryFee > 0) rows.push([CafeI18n.t('receiptLabelDeliveryFee'), `₹${order.deliveryFee}`]);
+    if (rows.length) {
+      detailsEl.innerHTML = rows.map(([label, value]) => `<div class="receipt-customer-row"><span>${label}</span><span>${escapeHtml(value)}</span></div>`).join('');
+      detailsEl.hidden = false;
+    } else {
+      detailsEl.hidden = true;
+    }
+  }
   document.getElementById('trackerModal').classList.add('active');
+}
+
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 }
 
 function closeTrackerModal() {
@@ -1111,7 +1262,6 @@ function claimVoucher(code) {
 
 // Global window exposure for inline handlers
 window.openVouchersModal = openVouchersModal;
-window.closeVouchersModal = closeVouchersModal;
 window.switchVoucherTab = switchVoucherTab;
 window.addComboToCart = addComboToCart;
 window.claimVoucher = claimVoucher;

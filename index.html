@@ -6,6 +6,7 @@
   <meta name="description" content="Explore chai, specialty coffee, café snacks and desserts at Cup of Joy.">
   <meta name="keywords" content="Cup of Joy, Chai, Masala Tea, Filter Coffee, Samosa, Cafe, Online Order, Kulhad Chai">
   <title>Cup of Joy | Freshly Brewed Tea, Coffee, Snacks & Extras</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="storefront.css">
 </head>
@@ -288,6 +289,10 @@
         <span data-i18n="billTaxes">Tax (5%) &amp; packaging (₹15)</span>
         <span id="cartTaxes">₹0</span>
       </div>
+      <div class="bill-row" id="deliveryFeeRow" hidden>
+        <span data-i18n="billDelivery">Delivery fee</span>
+        <span id="cartDeliveryFee">₹30</span>
+      </div>
       <div class="bill-row" style="color: var(--color-success);">
         <span data-i18n="billDiscount">Discount Promo</span>
         <span id="cartDiscount">-₹0</span>
@@ -302,10 +307,58 @@
       </div>
 
       <label class="order-mode" for="orderMode"><span data-i18n="orderTypeLabel">Order type</span>
-        <select id="orderMode"><option value="takeaway" data-i18n="modeTakeaway">Takeaway</option><option value="dine-in" data-i18n="modeDineIn">Dine in</option></select>
+        <select id="orderMode">
+          <option value="takeaway" data-i18n="modeTakeaway">Takeaway</option>
+          <option value="dine-in" data-i18n="modeDineIn">Dine in</option>
+          <option value="delivery" data-i18n="modeDelivery">Delivery (+₹30)</option>
+        </select>
       </label>
+
+      <div class="customer-details" id="customerDetails">
+        <div class="customer-details-title" data-i18n="custHeading">Customer details</div>
+        <div class="customer-field">
+          <label for="customerName" data-i18n="custNameLabel">Full name *</label>
+          <input type="text" id="customerName" maxlength="80" autocomplete="name" placeholder="Enter your name" data-i18n-placeholder="custNamePlaceholder">
+        </div>
+        <div class="customer-row-2">
+          <div class="customer-field">
+            <label for="customerPhone" data-i18n="custPhoneLabel">Phone *</label>
+            <input type="tel" id="customerPhone" maxlength="15" inputmode="tel" autocomplete="tel" placeholder="10-digit number" data-i18n-placeholder="custPhonePlaceholder">
+          </div>
+          <div class="customer-field" id="dineInField" hidden>
+            <label for="customerTable" data-i18n="custTableLabel">Table no. *</label>
+            <input type="text" id="customerTable" maxlength="20" placeholder="e.g. T4" data-i18n-placeholder="custTablePlaceholder">
+          </div>
+          <div class="customer-field" id="takeawayField">
+            <label for="customerNote" data-i18n="custNoteLabel">Pickup time</label>
+            <input type="text" id="customerNote" maxlength="80" placeholder="e.g. In 15 mins" data-i18n-placeholder="custNotePlaceholder">
+          </div>
+        </div>
+        <div class="customer-field">
+          <label for="customerEmail" data-i18n="custEmailLabel">Email (optional)</label>
+          <input type="email" id="customerEmail" maxlength="120" autocomplete="email" placeholder="you@example.com" data-i18n-placeholder="custEmailPlaceholder">
+        </div>
+        <div id="deliveryFields" class="delivery-fields" hidden>
+          <div class="customer-field">
+            <label for="customerAddress" data-i18n="custAddressLabel">Delivery address *</label>
+            <textarea id="customerAddress" rows="2" maxlength="240" autocomplete="street-address" placeholder="Door no., street, area" data-i18n-placeholder="custAddressPlaceholder"></textarea>
+          </div>
+          <div class="customer-row-2">
+            <div class="customer-field">
+              <label for="customerLandmark" data-i18n="custLandmarkLabel">Landmark</label>
+              <input type="text" id="customerLandmark" maxlength="100" placeholder="Near..." data-i18n-placeholder="custLandmarkPlaceholder">
+            </div>
+            <div class="customer-field">
+              <label for="customerPincode" data-i18n="custPincodeLabel">Pincode *</label>
+              <input type="text" id="customerPincode" maxlength="6" inputmode="numeric" autocomplete="postal-code" placeholder="6 digits" data-i18n-placeholder="custPincodePlaceholder">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="cart-pay-bar">
       <p class="payment-message" id="paymentMessage" role="status" data-i18n="payDefault">Razorpay Test Mode</p>
-      <button class="btn-primary" id="checkoutBtn" type="button" data-i18n="checkoutBtn">Pay</button>
+      <button class="btn-primary" id="checkoutBtn" type="button" data-i18n="checkoutBtn">Tap to Pay</button>
     </div>
   </div>
 
@@ -323,6 +376,7 @@
       <div class="modal-body tracker-box">
         <p id="trackerStatusDesc"></p>
         <p id="receiptPaymentId"></p>
+        <div class="receipt-customer" id="receiptCustomerDetails" hidden></div>
       </div>
     </div>
   </div>

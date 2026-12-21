@@ -11,7 +11,7 @@ Install Node.js 24 or newer, extract the project, and open a terminal in the pro
 1. Open the Razorpay Dashboard in **Test Mode** and generate an API Key ID and Key Secret.
 2. Copy `.env.example` to `.env` in the project folder. Set `RAZORPAY_KEY_ID` to the test Key ID and `RAZORPAY_KEY_SECRET` to its corresponding secret. Keep `.env` private.
 3. In the Razorpay Dashboard, configure automatic payment capture. Restart the Node.js process after saving `.env`.
-4. Add items and choose **Pay with Razorpay**. Follow the [Razorpay test-payment guide](https://razorpay.com/docs/payments/payment-gateway/quick-integration/integration-steps) for supported test methods. A captured test payment produces a receipt accessible from the navigation.
+4. Add items and choose **Tap to Pay**. Follow the [Razorpay test-payment guide](https://razorpay.com/docs/payments/payment-gateway/quick-integration/integration-steps) for supported test methods. A captured test payment produces a receipt accessible from the navigation.
 
 The server calculates the payable amount, creates the Razorpay order and checks capture. It also checks the payment signature when Checkout returns a success callback. Checkout sessions are stored in `data/orders.sqlite`. The **Receipt** button shows the latest confirmed receipt saved in that browser. This build accepts only test keys. It records payment status and does not send orders to a kitchen or report preparation progress.
 

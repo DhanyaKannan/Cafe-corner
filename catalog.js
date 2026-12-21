@@ -459,11 +459,12 @@ function discountFor(code, subtotal) {
   }
 }
 
-function summarize(lines, code) {
+function summarize(lines, code, mode = 'takeaway') {
   const subtotal = lines.reduce((sum, item) => sum + item.price * item.qty, 0);
   const taxes = subtotal > 0 ? Math.round(subtotal * 0.05) + 15 : 0;
+  const deliveryFee = subtotal > 0 && mode === 'delivery' ? 30 : 0;
   const discount = discountFor(code, subtotal);
-  return { subtotal, taxes, discount, total: subtotal + taxes - discount };
+  return { subtotal, taxes, deliveryFee, discount, total: subtotal + taxes + deliveryFee - discount };
 }
 
 return { MENU_ITEMS, BAKERY_COMBOS, priceSelection, legacyOptions, discountFor, summarize };

@@ -8,6 +8,7 @@ const { priceSelection, summarize } = require('./catalog');
 const staticFiles = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/index.html', ['index.html', 'text/html; charset=utf-8']],
+  ['/favicon.svg', ['favicon.svg', 'image/svg+xml']],
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
   ['/storefront.css', ['storefront.css', 'text/css; charset=utf-8']],
   ...['catalog.js', 'i18n.js', 'app.js', 'payments.js'].map(file => ['/' + file, [file, 'text/javascript; charset=utf-8']])
@@ -50,14 +51,56 @@ async function readBody(req) {
   }
 }
 
-function buildBasket({ selections, mode, coupon }) {
+function cleanText(value, maxLen) {
+  return typeof value === 'string' ? value.trim().slice(0, maxLen) : '';
+}
+
+function validateCustomer(raw, mode) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new HttpError(400, 'Please enter your name and phone number.');
+  }
+  const name = cleanText(raw.name, 80);
+  const rawPhone = cleanText(raw.phone, 20);
+  const digits = rawPhone.replace(/\D/g, '');
+  const phone = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
+  const email = cleanText(raw.email, 120);
+  if (name.length < 2) throw new HttpError(400, 'Please enter your full name.');
+  if (!/^\+?[\d\s()-]+$/.test(rawPhone) || !/^\d{10}$/.test(phone)) {
+    throw new HttpError(400, 'Please enter a valid 10-digit phone number.');
+  }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new HttpError(400, 'Please enter a valid email address.');
+  }
+  const customer = { name, phone, email };
+  if (mode === 'dine-in') {
+    const table = cleanText(raw.table, 20);
+    if (!table) throw new HttpError(400, 'Please enter your table number.');
+    customer.table = table;
+  } else if (mode === 'takeaway') {
+    const note = cleanText(raw.note, 80);
+    if (note) customer.note = note;
+  } else if (mode === 'delivery') {
+    const address = cleanText(raw.address, 240);
+    const landmark = cleanText(raw.landmark, 100);
+    const pincode = cleanText(raw.pincode, 10).replace(/\D/g, '');
+    if (address.length < 6) throw new HttpError(400, 'Please enter your delivery address.');
+    if (!/^\d{6}$/.test(pincode)) throw new HttpError(400, 'Please enter a valid 6-digit pincode.');
+    customer.address = address;
+    if (landmark) customer.landmark = landmark;
+    customer.pincode = pincode;
+  }
+  return customer;
+}
+
+function buildBasket({ selections, mode, coupon, customer }) {
   if (!Array.isArray(selections) || !selections.length || selections.length > 40 ||
-      !['dine-in', 'takeaway'].includes(mode) || typeof coupon !== 'string' || coupon.length > 24) {
+      !['dine-in', 'takeaway', 'delivery'].includes(mode) || typeof coupon !== 'string' || coupon.length > 24) {
     throw new HttpError(400, 'Review your basket and choose an order type.');
   }
+  const safeCustomer = validateCustomer(customer, mode);
   try {
     const lines = selections.map(priceSelection);
-    return { mode, lines, ...summarize(lines, coupon) };
+    return { mode, customer: safeCustomer, lines, ...summarize(lines, coupon, mode) };
   } catch (error) {
     throw new HttpError(400, error.message);
   }
@@ -117,7 +160,9 @@ function createCafeServer({
       paymentId: order.payment_id,
       state: order.payment_id ? 'captured' : state,
       total: basket.total,
-      mode: basket.mode
+      deliveryFee: basket.deliveryFee || 0,
+      mode: basket.mode,
+      customer: basket.customer || null
     };
   }
 
@@ -195,6 +240,10 @@ function createCafeServer({
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     try {
       const path = new URL(req.url, 'http://localhost').pathname;
+      if (['GET', 'HEAD'].includes(req.method) && path === '/favicon.ico') {
+        res.writeHead(204, { 'Cache-Control': 'public, max-age=86400' });
+        return res.end();
+      }
       if (req.method === 'GET' && path === '/api/payment-config') return json(res, 200, { enabled });
       if (req.method === 'POST' && ['/api/create-order', '/api/payment-status', '/api/verify-payment'].includes(path)) {
         if (!enabled) throw new HttpError(503, 'Set up Razorpay Test Mode in the server environment.');
