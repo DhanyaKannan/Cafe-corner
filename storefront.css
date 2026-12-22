@@ -307,7 +307,7 @@ body.lang-fading .footer {
 .brew-add:hover { background: #fff0d6; border-color: #fff0d6; transform: translateY(-1px); }
 .brew-options button { background: transparent; color: #fff8e7; border: 1px solid #a5b6a5; }
 .brew-options button[aria-pressed="true"], .brew-add { background: #f5dfb8; color: #25362e; border: 1px solid #f5dfb8; }
-.brew-pairing { display: flex; align-items: center; gap: 14px; border-top: 1px solid #748f7f; padding-top: 18px; }
+.brew-pairing { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; border-top: 1px solid #748f7f; padding-top: 18px; }
 .brew-pairing h3 { font-size: 1rem; font-weight: 700; line-height: 1.3; margin-bottom: 10px; }
 .brew-photos { display: flex; flex-shrink: 0; }
 .brew-photos img { width: clamp(52px, 6.5vw, 84px); aspect-ratio: 1; border-radius: 50%; object-fit: cover; border: 3px solid #25483b; }
@@ -321,12 +321,12 @@ body.lang-fading .footer {
 .menu-card:hover { box-shadow: 0 8px 24px var(--glow-accent); transform: translateY(-2px); }
 .badge-special { background: #f5dfb8; color: #3c3320; }
 .rewards-banner, .footer { background: #21392f; }
-.cart-drawer { max-width: 450px; }
+.cart-drawer { max-width: 450px; height: 100vh; height: 100dvh; }
 #vouchersModal { z-index: 2600; }
 .cart-drawer:not(.active) { visibility: hidden; }
 .cart-drawer.active { visibility: visible; }
 .cart-body { min-height: 80px; }
-.cart-footer { overflow-y: auto; max-height: 56%; flex: 0 1 auto; }
+.cart-footer { overflow-y: auto; max-height: 56%; flex: 0 1 auto; padding-bottom: 14px; }
 .cart-pay-bar {
   flex-shrink: 0;
   padding: 10px 20px max(14px, env(safe-area-inset-bottom));
@@ -336,7 +336,7 @@ body.lang-fading .footer {
 }
 .cart-pay-bar .payment-message { margin: 0 0 8px; text-align: center; }
 .cart-pay-bar #checkoutBtn { width: 100%; }
-.order-mode { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .87rem; font-weight: 700; margin-block: 10px; }
+.order-mode { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: .87rem; font-weight: 700; margin-block: 10px; }
 .order-mode select { color: var(--text-main); background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 6px 9px; }
 
 .customer-details {
@@ -478,15 +478,11 @@ img { max-width: 100%; }
 .card-actions { flex-wrap: wrap; }
 .btn-customize, .btn-add { min-width: 0; }
 
-.cart-drawer { height: 100vh; height: 100dvh; }
-.cart-footer { padding-bottom: 14px; }
 .modal-box { max-height: 88vh; max-height: 88dvh; }
 .modal-footer { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 
 .coupon-box { flex-wrap: wrap; }
 .coupon-box input { flex: 1 1 140px; min-width: 0; }
-.order-mode { flex-wrap: wrap; }
-.brew-pairing { flex-wrap: wrap; }
 .brew-pairing > div:last-child { min-width: 0; flex: 1 1 180px; }
 
 /* Large & Ultra-wide Desktops */
@@ -544,6 +540,7 @@ img { max-width: 100%; }
   .category-tabs, .chip-filters { max-width: 100%; }
   .modal-box { max-height: 90vh !important; max-height: 90dvh !important; }
   .modal-footer { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .cart-footer { max-height: 60%; padding: 12px 14px; }
   .cart-pay-bar { padding: 10px 14px max(12px, env(safe-area-inset-bottom)); }
   .hero-actions { flex-wrap: wrap; }
   .rewards-card-preview { width: 100%; }
@@ -598,6 +595,8 @@ img { max-width: 100%; }
   .modal-footer .btn-primary { padding: 10px 16px; font-size: 14px; }
   .voucher-tabs { flex-wrap: wrap; border-radius: 16px; }
   .v-tab-btn { flex: 1 1 130px; }
+  .receipt-customer-row { flex-direction: column; gap: 2px; }
+  .receipt-customer-row span:last-child { text-align: left; }
 }
 
 /* Compact Phones (320px–360px) */
@@ -628,6 +627,9 @@ img { max-width: 100%; }
 @media (hover: none) and (pointer: coarse) {
   .nav-btn, .tab-btn, .chip, .brew-options button, .brew-add, .btn-customize, .btn-add {
     min-height: 40px;
+  }
+  .customer-field input, .customer-field textarea, .coupon-box input, .search-box input, .order-mode select {
+    font-size: 16px;
   }
   .menu-card:hover { transform: none; box-shadow: none; }
   .nav-btn:hover, .btn-primary:hover, .btn-secondary:hover, .tab-btn:hover, .brew-options button:hover, .brew-add:hover {

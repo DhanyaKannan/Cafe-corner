@@ -1,5 +1,4 @@
 const { createServer } = require('node:http');
-const { createHmac, timingSafeEqual } = require('node:crypto');
 const { createReadStream, mkdirSync } = require('node:fs');
 const { dirname, join } = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
@@ -14,8 +13,8 @@ const staticFiles = new Map([
   ...['catalog.js', 'i18n.js', 'app.js', 'payments.js'].map(file => ['/' + file, [file, 'text/javascript; charset=utf-8']])
 ]);
 const checkoutToken = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
-const paymentIdFormat = /^pay_[a-z0-9]+$/i;
 const currency = 'INR';
+const CASHFREE_API_VERSION = '2026-01-01';
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -107,58 +106,67 @@ function buildBasket({ selections, mode, coupon, customer }) {
 }
 
 function createCafeServer({
-  keyId = process.env.RAZORPAY_KEY_ID || '',
-  secret = process.env.RAZORPAY_KEY_SECRET || '',
+  appId = process.env.CASHFREE_APP_ID || '',
+  secretKey = process.env.CASHFREE_SECRET_KEY || '',
+  cashfreeEnv = (process.env.CASHFREE_ENV || 'sandbox').toLowerCase() === 'production' ? 'production' : 'sandbox',
   dbPath = process.env.CAFE_DB_PATH || join(__dirname, 'data', 'orders.sqlite'),
   fetchPayment = fetch
 } = {}) {
-  const enabled = /^rzp_test_[A-Za-z0-9]+$/.test(keyId) && Boolean(secret);
+  const enabled = Boolean(appId && secretKey);
+  const apiBase = cashfreeEnv === 'production' ? 'https://api.cashfree.com/pg/' : 'https://sandbox.cashfree.com/pg/';
+
   if (dbPath !== ':memory:') mkdirSync(dirname(dbPath), { recursive: true });
   const db = new DatabaseSync(dbPath);
   db.exec(`
     PRAGMA journal_mode = WAL;
-    CREATE TABLE IF NOT EXISTS orders (
+    CREATE TABLE IF NOT EXISTS cashfree_orders (
       token TEXT PRIMARY KEY,
       basket TEXT NOT NULL,
       order_id TEXT NOT NULL UNIQUE,
+      payment_session_id TEXT NOT NULL,
       amount INTEGER NOT NULL,
       payment_id TEXT UNIQUE,
       created_at INTEGER NOT NULL
     )
   `);
-  const findOrder = db.prepare('SELECT * FROM orders WHERE token = ?');
-  const insertOrder = db.prepare('INSERT INTO orders (token, basket, order_id, amount, created_at) VALUES (?, ?, ?, ?, ?)');
-  const captureOrder = db.prepare('UPDATE orders SET payment_id = ? WHERE token = ? AND payment_id IS NULL');
+  const findOrder = db.prepare('SELECT * FROM cashfree_orders WHERE token = ?');
+  const insertOrder = db.prepare(
+    'INSERT INTO cashfree_orders (token, basket, order_id, payment_session_id, amount, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+  );
+  const captureOrder = db.prepare('UPDATE cashfree_orders SET payment_id = ? WHERE token = ? AND payment_id IS NULL');
   const creating = new Map();
 
-  async function razorpay(path, data) {
+  async function cashfree(path, data) {
     let response;
     try {
-      response = await fetchPayment('https://api.razorpay.com/v1/' + path, {
+      response = await fetchPayment(apiBase + path, {
         method: data ? 'POST' : 'GET',
         headers: {
-          Authorization: 'Basic ' + Buffer.from(keyId + ':' + secret).toString('base64'),
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'x-api-version': CASHFREE_API_VERSION,
+          'x-client-id': appId,
+          'x-client-secret': secretKey
         },
         body: data ? JSON.stringify(data) : undefined,
         signal: AbortSignal.timeout(12000)
       });
       if (response.ok) return await response.json();
     } catch {
-      throw new HttpError(502, 'Could not reach Razorpay. Try again shortly.');
+      throw new HttpError(502, 'Could not reach Cashfree. Try again shortly.');
     }
-    console.error('Razorpay API returned HTTP', response.status);
-    throw new HttpError(502, 'Razorpay could not complete that request. Check the test configuration and try again.');
+    console.error('Cashfree API returned HTTP', response.status);
+    throw new HttpError(502, 'Cashfree could not complete that request. Check your API keys and environment.');
   }
 
   function publicOrder(order, state = 'created') {
     const basket = JSON.parse(order.basket);
     return {
       orderId: order.order_id,
+      paymentSessionId: order.payment_session_id,
       amount: order.amount,
-      keyId,
       paymentId: order.payment_id,
       state: order.payment_id ? 'captured' : state,
+      env: cashfreeEnv,
       total: basket.total,
       deliveryFee: basket.deliveryFee || 0,
       mode: basket.mode,
@@ -173,15 +181,31 @@ function createCafeServer({
     if (!order) {
       if (!creating.has(token)) {
         const task = (async () => {
-          const amount = basket.total * 100;
-          const remote = await razorpay('orders', {
-            amount, currency, receipt: token,
-            notes: { source: 'cup_of_joy_website', order_mode: basket.mode }
+          const cfOrderId = 'joy_' + token.replace(/-/g, '').slice(0, 24);
+          const customerDetails = {
+            customer_id: 'cust_' + basket.customer.phone,
+            customer_name: basket.customer.name,
+            customer_phone: basket.customer.phone
+          };
+          if (basket.customer.email) customerDetails.customer_email = basket.customer.email;
+
+          const remote = await cashfree('orders', {
+            order_id: cfOrderId,
+            order_amount: basket.total,
+            order_currency: currency,
+            customer_details: customerDetails,
+            order_note: `Cup of Joy - ${basket.mode}`
           });
-          if (!/^order_[a-z0-9]+$/i.test(remote.id) || remote.amount !== amount || remote.currency !== currency) {
-            throw new HttpError(502, 'Razorpay could not confirm the correct order amount.');
+          if (
+            typeof remote.order_id !== 'string' ||
+            typeof remote.payment_session_id !== 'string' ||
+            !remote.payment_session_id ||
+            Math.round(Number(remote.order_amount) * 100) !== basket.total * 100 ||
+            remote.order_currency !== currency
+          ) {
+            throw new HttpError(502, 'Cashfree could not confirm the correct order amount.');
           }
-          insertOrder.run(token, basketJson, remote.id, amount, Date.now());
+          insertOrder.run(token, basketJson, remote.order_id, remote.payment_session_id, basket.total * 100, Date.now());
           return findOrder.get(token);
         })();
         creating.set(token, task);
@@ -197,42 +221,36 @@ function createCafeServer({
   }
 
   function matchingPayment(payment, order) {
-    return paymentIdFormat.test(payment.id) && payment.order_id === order.order_id &&
-      payment.currency === currency && payment.amount === order.amount;
+    return (
+      payment &&
+      payment.cf_payment_id != null &&
+      payment.payment_currency === currency &&
+      Math.round(Number(payment.payment_amount) * 100) === order.amount
+    );
   }
 
-  function recordPayment(payment, order) {
-    if (!matchingPayment(payment, order)) throw new HttpError(400, 'The payment does not match this order.');
-    if (payment.status === 'captured') {
-      captureOrder.run(payment.id, order.token);
+  async function verifyOrderWithCashfree(order) {
+    const [remoteOrder, payments] = await Promise.all([
+      cashfree('orders/' + encodeURIComponent(order.order_id)),
+      cashfree('orders/' + encodeURIComponent(order.order_id) + '/payments')
+    ]);
+    if (!Array.isArray(payments)) {
+      throw new HttpError(502, 'Cashfree could not confirm payment status.');
+    }
+    const succeeded = payments.find(payment => matchingPayment(payment, order) && payment.payment_status === 'SUCCESS');
+    if (succeeded && remoteOrder?.order_status === 'PAID') {
+      captureOrder.run(String(succeeded.cf_payment_id), order.token);
       return publicOrder(findOrder.get(order.token));
     }
-    return publicOrder(order, payment.status === 'authorized' ? 'authorized' : 'created');
-  }
-
-  async function verifyPayment(order, body) {
-    const { razorpay_order_id: id, razorpay_payment_id: paymentId, razorpay_signature: signature } = body;
-    if (id !== order.order_id || typeof paymentId !== 'string' || !paymentIdFormat.test(paymentId) ||
-        typeof signature !== 'string' || !/^[0-9a-f]{64}$/i.test(signature)) {
-      throw new HttpError(400, 'Payment verification details are invalid.');
-    }
-    const expected = createHmac('sha256', secret).update(order.order_id + '|' + paymentId).digest();
-    if (!timingSafeEqual(expected, Buffer.from(signature, 'hex'))) {
-      throw new HttpError(400, 'The payment signature is invalid.');
-    }
-    if (order.payment_id === paymentId) return publicOrder(order);
-    return recordPayment(await razorpay('payments/' + paymentId), order);
+    const pending = payments.some(payment => matchingPayment(payment, order) && payment.payment_status === 'PENDING');
+    if (pending) return publicOrder(order, 'pending');
+    return publicOrder(order, 'created');
   }
 
   async function paymentStatus(order, lookup) {
     if (!order) return null;
     if (!lookup || order.payment_id) return publicOrder(order);
-    const list = await razorpay('orders/' + order.order_id + '/payments');
-    if (!Array.isArray(list.items)) throw new HttpError(502, 'Razorpay could not confirm payment status.');
-    const captured = list.items.find(payment => matchingPayment(payment, order) && payment.status === 'captured');
-    if (captured) return recordPayment(captured, order);
-    const authorized = list.items.some(payment => matchingPayment(payment, order) && payment.status === 'authorized');
-    return publicOrder(order, authorized ? 'authorized' : 'created');
+    return verifyOrderWithCashfree(order);
   }
 
   const server = createServer(async (req, res) => {
@@ -244,9 +262,11 @@ function createCafeServer({
         res.writeHead(204, { 'Cache-Control': 'public, max-age=86400' });
         return res.end();
       }
-      if (req.method === 'GET' && path === '/api/payment-config') return json(res, 200, { enabled });
+      if (req.method === 'GET' && path === '/api/payment-config') {
+        return json(res, 200, { enabled, env: cashfreeEnv });
+      }
       if (req.method === 'POST' && ['/api/create-order', '/api/payment-status', '/api/verify-payment'].includes(path)) {
-        if (!enabled) throw new HttpError(503, 'Set up Razorpay Test Mode in the server environment.');
+        if (!enabled) throw new HttpError(503, 'Set up Cashfree API keys in the server environment.');
         if (req.headers['sec-fetch-site'] === 'cross-site') throw new HttpError(403, 'Open checkout from the café website.');
         const body = await readBody(req);
         if (typeof body.token !== 'string' || !checkoutToken.test(body.token)) {
@@ -256,7 +276,8 @@ function createCafeServer({
         const order = findOrder.get(body.token);
         if (path === '/api/payment-status') return json(res, 200, await paymentStatus(order, body.lookup === true));
         if (!order) throw new HttpError(404, 'This checkout could not be found.');
-        return json(res, 200, await verifyPayment(order, body));
+        if (order.payment_id) return json(res, 200, publicOrder(order));
+        return json(res, 200, await verifyOrderWithCashfree(order));
       }
 
       const asset = /^\/assets\/images\/[a-z0-9_-]+\.jpg$/i.test(path);

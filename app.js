@@ -525,14 +525,12 @@ function renderMenu() {
     return;
   }
 
+  const badgeClass = { new: 'badge-special', vegan: 'badge-vegan', spicy: 'badge-spicy', special: 'badge-special' };
   menuContainer.innerHTML = filteredItems.map(item => {
-    const badgesHtml = item.tags.map(tag => {
-      if (tag === 'new') return `<span class="item-badge badge-special">${CafeI18n.badgeLabel(tag)}</span>`;
-      if (tag === 'vegan') return `<span class="item-badge badge-vegan">${CafeI18n.badgeLabel(tag)}</span>`;
-      if (tag === 'spicy') return `<span class="item-badge badge-spicy">${CafeI18n.badgeLabel(tag)}</span>`;
-      if (tag === 'special') return `<span class="item-badge badge-special">${CafeI18n.badgeLabel(tag)}</span>`;
-      return '';
-    }).join('');
+    const badgesHtml = item.tags
+      .filter(tag => badgeClass[tag])
+      .map(tag => `<span class="item-badge ${badgeClass[tag]}">${CafeI18n.badgeLabel(tag)}</span>`)
+      .join('');
     const displayName = CafeI18n.itemName(item);
     const displaySubtitle = CafeI18n.itemSubtitle(item);
     const displayDesc = CafeI18n.itemDesc(item);
@@ -673,96 +671,38 @@ function renderCustomizerOptions() {
   if (!container || !appState.activeCustomizingItem) return;
 
   const isFood = appState.activeCustomizingItem.category === 'snacks';
+  const pill = (key, value, label) =>
+    `<div class="option-pill ${appState.activeCustomization[key] === value ? 'active' : ''}" onclick="selectCustomOption('${key}', '${value}')">${CafeI18n.optionLabel(label)}</div>`;
+  const addonRow = (name, price, label) =>
+    `<label class="addon-checkbox-label"><span>${CafeI18n.optionLabel(label)}</span><input type="checkbox" onchange="toggleAddon('${name}', ${price}, this.checked)" ${appState.activeCustomization.addons.some(a => a.name === name) ? 'checked' : ''}></label>`;
 
-  if (isFood) {
-    container.innerHTML = `
-      <!-- Portion Option -->
-      <div class="option-group">
-        <div class="option-title">${CafeI18n.t('optServingStyle')}</div>
-        <div class="options-flex">
-          <div class="option-pill ${appState.activeCustomization.portion === 'Standard Single' ? 'active' : ''}" onclick="selectCustomOption('portion', 'Standard Single')">${CafeI18n.optionLabel('Standard')}</div>
-          <div class="option-pill ${appState.activeCustomization.portion === 'Loaded Double (+₹35)' ? 'active' : ''}" onclick="selectCustomOption('portion', 'Loaded Double (+₹35)')">${CafeI18n.optionLabel('Loaded Double (+₹35)')}</div>
-        </div>
-      </div>
+  const groups = isFood
+    ? [
+        { title: 'optServingStyle', pills: [pill('portion', 'Standard Single', 'Standard'), pill('portion', 'Loaded Double (+₹35)', 'Loaded Double (+₹35)')] },
+        { title: 'optSpiceLevel', pills: [pill('spice', 'Mild Classic', 'Mild'), pill('spice', 'Medium Tangy', 'Medium'), pill('spice', 'Fire Schezwan (+₹10)', '🔥 Schezwan (+₹10)')] }
+      ]
+    : [
+        { title: 'optServingSize', pills: [pill('size', 'Regular', 'Regular'), pill('size', 'Medium (+₹20)', 'Medium (+₹20)'), pill('size', 'Large (+₹40)', 'Large (+₹40)')] },
+        { title: 'optSweetness', pills: [pill('sweetness', '0% No Sugar', '0% Sugar'), pill('sweetness', '50% Less Sweet', '50% Less'), pill('sweetness', '100% Regular', '100% Std'), pill('sweetness', 'Organic Jaggery (+₹10)', 'Jaggery (+₹10)')] },
+        { title: 'optMilk', pills: [pill('milk', 'Standard Dairy', 'Dairy'), pill('milk', 'Oat Milk (+₹30)', 'Oat (+₹30)'), pill('milk', 'Almond Milk (+₹30)', 'Almond (+₹30)')] }
+      ];
 
-      <!-- Spice Level -->
-      <div class="option-group">
-        <div class="option-title">${CafeI18n.t('optSpiceLevel')}</div>
-        <div class="options-flex">
-          <div class="option-pill ${appState.activeCustomization.spice === 'Mild Classic' ? 'active' : ''}" onclick="selectCustomOption('spice', 'Mild Classic')">${CafeI18n.optionLabel('Mild')}</div>
-          <div class="option-pill ${appState.activeCustomization.spice === 'Medium Tangy' ? 'active' : ''}" onclick="selectCustomOption('spice', 'Medium Tangy')">${CafeI18n.optionLabel('Medium')}</div>
-          <div class="option-pill ${appState.activeCustomization.spice === 'Fire Schezwan (+₹10)' ? 'active' : ''}" onclick="selectCustomOption('spice', 'Fire Schezwan (+₹10)')">${CafeI18n.optionLabel('🔥 Schezwan (+₹10)')}</div>
-        </div>
-      </div>
+  const addonsTitle = isFood ? 'optFoodAddons' : 'optDrinkAddons';
+  const addons = isFood
+    ? [
+        addonRow('Extra Melted Cheese Slice', 20, '🧀 Extra Melted Cheese Slice (+₹20)'),
+        addonRow('Small Peri Peri Fries Side', 49, '🍟 Small Peri Peri Fries Side (+₹49)'),
+        addonRow('Extra Garlic Mayo & Chutney Dip', 15, '🥫 Extra Garlic Mayo & Chutney Dip (+₹15)')
+      ]
+    : [
+        addonRow('Chewy Boba Pearls', 40, '🧋 Chewy Boba Pearls (+₹40)'),
+        addonRow('Extra Espresso Shot', 35, '☕ Extra Espresso Shot (+₹35)'),
+        addonRow('Whipped Cream Topping', 25, '🍨 Whipped Cream Topping (+₹25)')
+      ];
 
-      <!-- Addons -->
-      <div class="option-group">
-        <div class="option-title">${CafeI18n.t('optFoodAddons')}</div>
-        <label class="addon-checkbox-label">
-          <span>${CafeI18n.optionLabel('🧀 Extra Melted Cheese Slice (+₹20)')}</span>
-          <input type="checkbox" onchange="toggleAddon('Extra Melted Cheese Slice', 20, this.checked)" ${appState.activeCustomization.addons.some(a => a.name === 'Extra Melted Cheese Slice') ? 'checked' : ''}>
-        </label>
-        <label class="addon-checkbox-label">
-          <span>${CafeI18n.optionLabel('🍟 Small Peri Peri Fries Side (+₹49)')}</span>
-          <input type="checkbox" onchange="toggleAddon('Small Peri Peri Fries Side', 49, this.checked)" ${appState.activeCustomization.addons.some(a => a.name === 'Small Peri Peri Fries Side') ? 'checked' : ''}>
-        </label>
-        <label class="addon-checkbox-label">
-          <span>${CafeI18n.optionLabel('🥫 Extra Garlic Mayo & Chutney Dip (+₹15)')}</span>
-          <input type="checkbox" onchange="toggleAddon('Extra Garlic Mayo & Chutney Dip', 15, this.checked)" ${appState.activeCustomization.addons.some(a => a.name === 'Extra Garlic Mayo & Chutney Dip') ? 'checked' : ''}>
-        </label>
-      </div>
-    `;
-  } else {
-    container.innerHTML = `
-      <!-- Size Option -->
-      <div class="option-group">
-        <div class="option-title">${CafeI18n.t('optServingSize')}</div>
-        <div class="options-flex">
-          <div class="option-pill ${appState.activeCustomization.size === 'Regular' ? 'active' : ''}" onclick="selectCustomOption('size', 'Regular')">${CafeI18n.optionLabel('Regular')}</div>
-          <div class="option-pill ${appState.activeCustomization.size === 'Medium (+₹20)' ? 'active' : ''}" onclick="selectCustomOption('size', 'Medium (+₹20)')">${CafeI18n.optionLabel('Medium (+₹20)')}</div>
-          <div class="option-pill ${appState.activeCustomization.size === 'Large (+₹40)' ? 'active' : ''}" onclick="selectCustomOption('size', 'Large (+₹40)')">${CafeI18n.optionLabel('Large (+₹40)')}</div>
-        </div>
-      </div>
-
-      <!-- Sweetness Option -->
-      <div class="option-group">
-        <div class="option-title">${CafeI18n.t('optSweetness')}</div>
-        <div class="options-flex">
-          <div class="option-pill ${appState.activeCustomization.sweetness === '0% No Sugar' ? 'active' : ''}" onclick="selectCustomOption('sweetness', '0% No Sugar')">${CafeI18n.optionLabel('0% Sugar')}</div>
-          <div class="option-pill ${appState.activeCustomization.sweetness === '50% Less Sweet' ? 'active' : ''}" onclick="selectCustomOption('sweetness', '50% Less Sweet')">${CafeI18n.optionLabel('50% Less')}</div>
-          <div class="option-pill ${appState.activeCustomization.sweetness === '100% Regular' ? 'active' : ''}" onclick="selectCustomOption('sweetness', '100% Regular')">${CafeI18n.optionLabel('100% Std')}</div>
-          <div class="option-pill ${appState.activeCustomization.sweetness === 'Organic Jaggery (+₹10)' ? 'active' : ''}" onclick="selectCustomOption('sweetness', 'Organic Jaggery (+₹10)')">${CafeI18n.optionLabel('Jaggery (+₹10)')}</div>
-        </div>
-      </div>
-
-      <!-- Milk Options -->
-      <div class="option-group">
-        <div class="option-title">${CafeI18n.t('optMilk')}</div>
-        <div class="options-flex">
-          <div class="option-pill ${appState.activeCustomization.milk === 'Standard Dairy' ? 'active' : ''}" onclick="selectCustomOption('milk', 'Standard Dairy')">${CafeI18n.optionLabel('Dairy')}</div>
-          <div class="option-pill ${appState.activeCustomization.milk === 'Oat Milk (+₹30)' ? 'active' : ''}" onclick="selectCustomOption('milk', 'Oat Milk (+₹30)')">${CafeI18n.optionLabel('Oat (+₹30)')}</div>
-          <div class="option-pill ${appState.activeCustomization.milk === 'Almond Milk (+₹30)' ? 'active' : ''}" onclick="selectCustomOption('milk', 'Almond Milk (+₹30)')">${CafeI18n.optionLabel('Almond (+₹30)')}</div>
-        </div>
-      </div>
-
-      <!-- Addons -->
-      <div class="option-group">
-        <div class="option-title">${CafeI18n.t('optDrinkAddons')}</div>
-        <label class="addon-checkbox-label">
-          <span>${CafeI18n.optionLabel('🧋 Chewy Boba Pearls (+₹40)')}</span>
-          <input type="checkbox" onchange="toggleAddon('Chewy Boba Pearls', 40, this.checked)" ${appState.activeCustomization.addons.some(a => a.name === 'Chewy Boba Pearls') ? 'checked' : ''}>
-        </label>
-        <label class="addon-checkbox-label">
-          <span>${CafeI18n.optionLabel('☕ Extra Espresso Shot (+₹35)')}</span>
-          <input type="checkbox" onchange="toggleAddon('Extra Espresso Shot', 35, this.checked)" ${appState.activeCustomization.addons.some(a => a.name === 'Extra Espresso Shot') ? 'checked' : ''}>
-        </label>
-        <label class="addon-checkbox-label">
-          <span>${CafeI18n.optionLabel('🍨 Whipped Cream Topping (+₹25)')}</span>
-          <input type="checkbox" onchange="toggleAddon('Whipped Cream Topping', 25, this.checked)" ${appState.activeCustomization.addons.some(a => a.name === 'Whipped Cream Topping') ? 'checked' : ''}>
-        </label>
-      </div>
-    `;
-  }
+  container.innerHTML = groups
+    .map(g => `<div class="option-group"><div class="option-title">${CafeI18n.t(g.title)}</div><div class="options-flex">${g.pills.join('')}</div></div>`)
+    .join('') + `<div class="option-group"><div class="option-title">${CafeI18n.t(addonsTitle)}</div>${addons.join('')}</div>`;
 }
 
 function selectCustomOption(key, val) {
@@ -938,25 +878,29 @@ function updatePointsUI() {
 }
 
 const CUSTOMER_STORAGE_KEY = 'cup_of_joy_customer';
-const CUSTOMER_FIELD_IDS = ['customerName', 'customerPhone', 'customerEmail', 'customerTable', 'customerNote', 'customerAddress', 'customerLandmark', 'customerPincode'];
+const CUSTOMER_FIELDS = {
+  name: 'customerName',
+  phone: 'customerPhone',
+  email: 'customerEmail',
+  table: 'customerTable',
+  note: 'customerNote',
+  address: 'customerAddress',
+  landmark: 'customerLandmark',
+  pincode: 'customerPincode'
+};
+const CUSTOMER_FIELD_IDS = Object.values(CUSTOMER_FIELDS);
+
+function readField(id) {
+  return (document.getElementById(id)?.value || '').trim();
+}
 
 function setupCustomerForm() {
   try {
     const saved = JSON.parse(localStorage.getItem(CUSTOMER_STORAGE_KEY) || '{}');
     if (saved && typeof saved === 'object') {
-      const map = {
-        customerName: saved.name,
-        customerPhone: saved.phone,
-        customerEmail: saved.email,
-        customerTable: saved.table,
-        customerNote: saved.note,
-        customerAddress: saved.address,
-        customerLandmark: saved.landmark,
-        customerPincode: saved.pincode
-      };
-      for (const [id, val] of Object.entries(map)) {
+      for (const [key, id] of Object.entries(CUSTOMER_FIELDS)) {
         const el = document.getElementById(id);
-        if (el && typeof val === 'string') el.value = val;
+        if (el && typeof saved[key] === 'string') el.value = saved[key];
       }
     }
   } catch {
@@ -991,34 +935,24 @@ function setCustomerFieldsDisabled(disabled) {
 }
 
 function collectCustomerDetails() {
-  const val = id => (document.getElementById(id)?.value || '').trim();
   const mode = appState.orderMode;
-  const rawPhone = val('customerPhone').replace(/\D/g, '');
+  const rawPhone = readField(CUSTOMER_FIELDS.phone).replace(/\D/g, '');
   const phone = rawPhone.length === 12 && rawPhone.startsWith('91') ? rawPhone.slice(2) : rawPhone;
-  const customer = { name: val('customerName'), phone, email: val('customerEmail') };
-  if (mode === 'dine-in') customer.table = val('customerTable');
-  else if (mode === 'takeaway' && val('customerNote')) customer.note = val('customerNote');
+  const customer = { name: readField(CUSTOMER_FIELDS.name), phone, email: readField(CUSTOMER_FIELDS.email) };
+  if (mode === 'dine-in') customer.table = readField(CUSTOMER_FIELDS.table);
+  else if (mode === 'takeaway' && readField(CUSTOMER_FIELDS.note)) customer.note = readField(CUSTOMER_FIELDS.note);
   else if (mode === 'delivery') {
-    customer.address = val('customerAddress');
-    if (val('customerLandmark')) customer.landmark = val('customerLandmark');
-    customer.pincode = val('customerPincode').replace(/\D/g, '');
+    customer.address = readField(CUSTOMER_FIELDS.address);
+    if (readField(CUSTOMER_FIELDS.landmark)) customer.landmark = readField(CUSTOMER_FIELDS.landmark);
+    customer.pincode = readField(CUSTOMER_FIELDS.pincode).replace(/\D/g, '');
   }
   return customer;
 }
 
 function saveCustomerDraft() {
   try {
-    const val = id => (document.getElementById(id)?.value || '').trim();
-    localStorage.setItem(CUSTOMER_STORAGE_KEY, JSON.stringify({
-      name: val('customerName'),
-      phone: val('customerPhone'),
-      email: val('customerEmail'),
-      table: val('customerTable'),
-      note: val('customerNote'),
-      address: val('customerAddress'),
-      landmark: val('customerLandmark'),
-      pincode: val('customerPincode')
-    }));
+    const draft = Object.fromEntries(Object.entries(CUSTOMER_FIELDS).map(([key, id]) => [key, readField(id)]));
+    localStorage.setItem(CUSTOMER_STORAGE_KEY, JSON.stringify(draft));
   } catch {
     // Ignore storage errors
   }
@@ -1036,7 +970,7 @@ function validateCustomerForm() {
     return { ok: false, key, message: CafeI18n.t(key) };
   };
   const customer = collectCustomerDetails();
-  const rawPhone = (document.getElementById('customerPhone')?.value || '').trim();
+  const rawPhone = readField(CUSTOMER_FIELDS.phone);
   if (customer.name.length < 2) return fail('customerName', 'errName');
   if (!/^\+?[\d\s()-]+$/.test(rawPhone) || !/^\d{10}$/.test(customer.phone)) return fail('customerPhone', 'errPhone');
   if (customer.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) return fail('customerEmail', 'errEmail');
